@@ -14,7 +14,7 @@ A) Seed more. B) `InventoryStore.top_up` tops each SKU up to its catalog level o
 
 ## Decision
 
-B, with `daily_restock = true` for the landscape.
+B, with `daily_restock = true` for the landscape. It runs at instance start-up and also from the scheduled job (`POST /internal/jobs/scheduled`, `restock`), because a Cloud Scheduler call every few minutes keeps one instance warm and a start-up-only restock then never fires (found on 29 November 2026; platform review 0008).
 
 ## Consequences
 

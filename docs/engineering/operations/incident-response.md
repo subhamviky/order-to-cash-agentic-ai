@@ -4,7 +4,7 @@ Severity, roles and first steps: [platform page](https://github.com/subhamviky/e
 
 | Symptom | Likely cause | Check | Action |
 |---|---|---|---|
-| Orders come back REFUSED, "insufficient stock" | the seeded stock is used up and the day's top-up is spent | the order status and reason; `check_stock` over MCP | wait for 00:00 UTC, then force a new revision (the restock runs on its first start); see platform review 0002 and 0008 |
+| Orders come back REFUSED, "insufficient stock" | the seeded stock is used up and the day's top-up is spent | the order status and reason; `check_stock` over MCP | wait for 00:00 UTC: the scheduled job tops stock up on its next run (every few minutes); see platform review 0002 and 0008 |
 | `RECOVERY_REQUIRED` for a repeated order | the first attempt crashed inside the saga | the order id in the answer | `POST /api/v1/orders/{id}/recover`, or wait for the five-minute sweep |
 | An order stuck in RESERVING or PENDING_PAYMENT | a crash; the sweep has not run yet | `open-orders` older than `O2C_RECOVERY_AFTER_SECONDS` | `POST /internal/orders/recover` |
 | `PAYMENT_UNKNOWN` | settlement-service timed out or answered 409 | settlement health; the ledger for the order id | recovery re-reads with the same key; do not re-charge by hand |
