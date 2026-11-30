@@ -61,9 +61,7 @@ class O2CAssistant:
         self.broker, lease = events or event_ports()
         self.events = BrokerOutboxSweeper(rows.outbox, self.broker, lock=lease) if self.orders.emits_events else None
         self.inventory = InventoryStore({sku: p.stock for sku, p in self.catalog.products.items()}, rows)
-        if os.getenv("O2C_DAILY_RESTOCK", "").lower() == "true":
-            self.inventory.top_up({sku: p.stock for sku, p in self.catalog.products.items()},
-                                  datetime.now(timezone.utc).strftime("%Y-%m-%d"))
+        self.restock()                       # at start-up, and again from the scheduled job (a warm instance never restarts)
         self.governance = O2CGovernance(self.policy)
         self.validation = O2CValidationService(self.policy)
         self.store = claims
@@ -125,6 +123,18 @@ class O2CAssistant:
             raise NotFound(f"order {order_id}")
         self.recovery.reconcile(self._request_config(), tenant_id=tenant_id, order_id=order_id)
         return self.orders.get(tenant_id, order_id)
+
+    def restock(self, day: Optional[str] = None) -> Optional[Dict]:
+        """The demonstration landscape's par-level restock: each SKU is topped up to its catalog level once per UTC day
+        (the change is keyed by the day, so several instances, or a start-up and a scheduled call on the same day, add
+        stock once). Called at start-up and by the scheduled job: a Cloud Scheduler call every few minutes keeps an
+        instance warm, and a restock done only at start-up then never happens. Off, and None, unless
+        O2C_DAILY_RESTOCK=true; where stock is real, leave it off."""
+        if os.getenv("O2C_DAILY_RESTOCK", "").lower() != "true":
+            return None
+        today = day or datetime.now(timezone.utc).strftime("%Y-%m-%d")
+        added = self.inventory.top_up({sku: p.stock for sku, p in self.catalog.products.items()}, today)
+        return {"day": today, "added": added}
 
     def recover_stuck(self, older_than_seconds: Optional[float] = None) -> Dict:
         """Finish the orders a crash or a lost answer left unfinished (Cloud Scheduler calls this).

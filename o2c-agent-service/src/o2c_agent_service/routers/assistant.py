@@ -96,13 +96,17 @@ def publish_events(request: Request) -> dict:
 
 @router.post("/internal/jobs/scheduled")
 def scheduled_jobs(request: Request) -> dict:
-    """Both scheduled jobs in one call (GCP-01): Cloud Scheduler's free tier is three jobs for the
-    whole landscape, so O2C uses one. Pending order events are published first, then unfinished
-    orders are recovered; a failure of one does not stop the other."""
+    """The scheduled jobs in one call (GCP-01): the account has three Cloud Scheduler jobs for the whole landscape, so O2C
+    uses one. Pending order events are published first, then unfinished orders are recovered, then (only where
+    O2C_DAILY_RESTOCK is on) the daily restock is applied; a failure of one does not stop the others."""
     assistant, result = _assistant(request), {}
-    for name, job in (("events", assistant.publish_events), ("recovery", assistant.recover_stuck)):
+    for name, job in (("events", assistant.publish_events), ("recovery", assistant.recover_stuck),
+                      ("restock", assistant.restock)):
         try:
-            result[name] = job()
+            done = job()
+            if name == "restock" and done is None:            # switched off: not part of the answer
+                continue
+            result[name] = done
         except Exception as e:                                # the next run tries again
             result[name] = {"error": type(e).__name__, "detail": str(e)[:200]}
     if all("error" in r for r in result.values() if isinstance(r, dict)):
