@@ -57,7 +57,7 @@ The full design (HLD and LLD) of `o2c-agent-service` is in [`docs/design/`](docs
 
 ## Evidence
 
-Verified in CI (`o2c-ci`) on every push: the test suite, the AI-DLC release gate, Terraform `fmt`/`validate`/`test`, and the container image. `landscape-demo` runs the three projects together on demand. This is an architecture reference implementation: no real model, no deployment, no production claims.
+Verified in CI (`o2c-ci`) on every push: the test suite, the AI-DLC release gate, Terraform `fmt`/`validate`/`test`, and the container image. `landscape-demo` runs the three projects together on demand. On 25 November 2026 the landscape variant also ran on Google Cloud (Cloud Run, shared Firestore; see the Google Cloud section above). The model there, and in CI, is E2A's simulated model: no live model has been evaluated for O2C, and nothing here is a production claim. This is an architecture reference implementation.
 
 ## Branches and tags
 
