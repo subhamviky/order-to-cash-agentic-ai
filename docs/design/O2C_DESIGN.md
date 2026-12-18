@@ -9,9 +9,13 @@
 | Project | `order-to-cash-agentic-ai` — service `o2c-agent-service` |
 | Document type | Design Document (HLD + LLD) |
 | Author | Subham Gupta, Principal Platform Architect |
-| Source baseline | `subhamviky/order-to-cash-agentic-ai` `main` at `68a9a32`:<ul><li>**o2c-agent-service:** Python 3.12, FastAPI, about 2,070 lines in 38 modules; `policies/`, `knowledge/`, `evals/`; 14 test modules with 68 test functions.</li><li>**Built on:** **E2A v1.9.1** and **e2a-adapters 1.9.1** `[gcp]` (evaluation, Sections 11 and 13: E2A v1.9); `capability-oriented-dsa` v0.2.0.</li><li>**Infrastructure:** `infra/*.tf` (Google Cloud), `infra/api-gateway/openapi.yaml`, `infra/tests/gcp.tftest.hcl`.</li></ul> |
+| Original design baseline | `subhamviky/order-to-cash-agentic-ai` `main` at `68a9a32`:<ul><li>**o2c-agent-service:** Python 3.12, FastAPI, about 2,070 lines in 38 modules; `policies/`, `knowledge/`, `evals/`; 14 test modules with 68 test functions.</li><li>**Built on:** **E2A v1.9.1** and **e2a-adapters 1.9.1** `[gcp]` (evaluation, Sections 11 and 13: E2A v1.9); `capability-oriented-dsa` v0.2.0.</li><li>**Infrastructure:** `infra/*.tf` (Google Cloud), `infra/api-gateway/openapi.yaml`, `infra/tests/gcp.tftest.hcl`.</li></ul> |
 | Date | 21 November 2026 (evaluation with E2A v1.9; first issue 16 November 2026) |
-| Status | Describes the code on `main`. Section 14 lists where the code and the original requirements differ, and the open gaps. |
+| Status | Current release context follows. The original baseline and historical results remain tied to their revisions. |
+
+## Current implementation and release context
+
+The service uses E2A and adapter source v1.11.0 and optionally enables the Gemini provider pinned at v0.2.0. Its [service manifest](../../o2c-agent-service/pyproject.toml) declares these versions. Order and scheduled recovery retain their existing deterministic and E2A-governed paths. The order application owns order policy and its durable outcomes. Settlement and reconciliation retain ownership of their separate authoritative records. The ecosystem includes a separate adaptive finance assistant whose evidence and dependency combinations apply to that service.
 
 ## 1. Introduction
 
