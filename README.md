@@ -51,6 +51,12 @@ The model is chosen by `E2A_PROVIDER_PROFILE` (`build_o2c_llm()`); the agents an
 
 **Its place in the landscape:** places orders as settlements in [financial-settlement-platform](https://github.com/subhamviky/financial-settlement-platform) and reads open exceptions from [payment-reconciliation-engine](https://github.com/subhamviky/payment-reconciliation-engine). The `landscape-demo` workflow runs all three projects together in sixteen checked steps, from an order in plain language to a write-off in the settlement ledger.
 
+## Shared framework capabilities
+
+The current service pins [E2A v1.18.0](https://github.com/subhamviky/e2a-framework/tree/v1.18.0) and optional managed providers v0.2.7. [`services/paged_index.py`](o2c-agent-service/src/o2c_agent_service/services/paged_index.py) is a compatibility re-export of `e2a.PagedIndex`: the application supplies its transactional store and retains its existing index keys, page shape and CAS behavior. [`build_o2c_llm`](o2c-agent-service/src/o2c_agent_service/services/llm.py) delegates profile selection to `e2a.build_profile_llm`, retaining its own simulation rules and lazy provider binding. Order policy, approvals, recovery and domain state remain application-owned.
+
+[Current framework compatibility guide](https://github.com/subhamviky/e2a-framework/blob/main/docs/adaptive-compatibility.md).
+
 ## Design
 
 The full design (HLD and LLD) of `o2c-agent-service` is in [`docs/design/`](docs/design/README.md): [Markdown](docs/design/O2C_DESIGN.md) with diagrams, and a [PDF copy](docs/design/O2C_Design_Document.pdf).
