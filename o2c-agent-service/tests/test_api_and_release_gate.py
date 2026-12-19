@@ -96,7 +96,30 @@ def test_settled_runs_are_recorded_for_online_evaluation_redacted(tmp_path, monk
                      "acme", "u", "sales")
     lines = [json.loads(line) for line in records.read_text().splitlines()]
     recorded = records.read_text()
-    # The submitted card must not be stored. A provider request id can contain the digits 4111.
+    cards = ("4111 1111 1111 1111", "4111-1111-1111-1111", "4111111111111111")
     assert len(lines) == 2
-    assert "4111 1111 1111 1111" not in recorded and "4111111111111111" not in recorded
+    assert all(card not in recorded for card in cards)
+    terms = lines[0]
+    assert "[card]" in terms["query"] or "[CARD]" in terms["query"]
+    assert "4111" not in terms["query"]
+    response = json.dumps(terms.get("response"), default=str)
+    assert all(card not in response for card in cards)
     assert all(line["tenant_id"] == "acme" and line["trajectory"] is not None for line in lines)
+
+
+def test_an_opaque_request_id_containing_4111_is_kept_and_the_card_is_not():
+    from e2a.evals import redact, run_record
+    request_id = "req_b411105e672b"
+    record = run_record({
+        "tenant_id": "acme",
+        "correlation_id": request_id,
+        "query": "card 4111 1111 1111 1111, 4111-1111-1111-1111, 4111111111111111",
+        "response": {"text": "paid with 4111 1111 1111 1111", "provider_request_id": request_id},
+    })
+    dumped = json.dumps(record)
+    assert record["query"].count("[card]") == 3
+    assert redact(request_id) == request_id
+    assert request_id in dumped
+    assert "4111 1111 1111 1111" not in dumped
+    assert "4111-1111-1111-1111" not in dumped
+    assert "4111111111111111" not in dumped

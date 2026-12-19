@@ -61,3 +61,4 @@ def test_a_card_is_masked_but_an_identifier_that_contains_digits_is_not():
     # a settlement UUID whose last groups are all digits is an identifier, not a card number
     text = "Settlement 5ede915b-5993-44e2-8646-305571460544 is COMPLETED; order ORD-4111111111111111"
     assert policy.redact(text)[0] == text
+    assert policy.redact("provider req_b411105e672b")[0] == "provider req_b411105e672b"
