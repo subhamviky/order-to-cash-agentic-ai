@@ -1,5 +1,7 @@
 # Order-to-Cash Agentic AI Platform
 
+**Related concrete-agent implementation reference:** [Business case, use cases, HLD/LLD, security, tests and evidence limits](https://github.com/subhamviky/e2a-managed-providers/blob/main/docs/design/CONCRETE_AGENTS_DESIGN.md). The Order-to-Cash application can consume governed agent capabilities, but the separate synthetic concrete-agent examples are not evidence of live integration or autonomous order mutations.
+
 ![Order-to-Cash Agentic AI Platform](docs/assets/order-to-cash-banner.png)
 
 > The natural-language front door of the Order-to-Cash landscape. Sales, finance and approvers
