@@ -77,4 +77,4 @@ Verified in CI (`o2c-ci`) on every push: the test suite, the AI-DLC release gate
 | `spike/v1-original` · tag `spike-v1` | The architectural spike, frozen. `spike-v1` is the untouched snapshot. |
 | `aidlc/o2c-agent-service` | The scaffold exactly as the AI-DLC pipeline generated it. |
 
-**What building it fed back:** this project's build led to A2C v1.1.2, "Fixes from the Order-to-Cash projects" (author, service port, Lambda entry point, GCP instance limit). See [the services the AI-DLC pipeline scaffolded and what each changed](https://github.com/subhamviky/a2c-framework#used-to-build-the-finance-portfolio-and-what-each-build-changed).
+**What building it fed back:** building this landscape (this project with settlement and reconciliation) led to A2C v1.1.2, "Fixes from the Order-to-Cash projects" (author, service port, Lambda entry point, GCP instance limit); A2C v1.7.0 made retries safe by default, so this service declares its call idempotent. See [the services the AI-DLC pipeline scaffolded and what each changed](https://github.com/subhamviky/a2c-framework#used-to-build-the-finance-portfolio-and-what-each-build-changed).
