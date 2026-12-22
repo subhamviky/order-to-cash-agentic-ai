@@ -1,0 +1,95 @@
+{
+  "base_commit": "3ea4d1a1da771b6cf03168c98b84999ac186ca85",
+  "created_at": "2026-12-22T02:11:15Z",
+  "developer": {
+    "email": "noreply@anthropic.com",
+    "name": "Claude",
+    "source": "git-config"
+  },
+  "files": [
+    {
+      "after": "d8469acbbcf93dcd1f8e51d6ca2b57d4abf3e079974a01b81576969228ee450e",
+      "before": null,
+      "path": ".github/instructions/o2c-agent-service.instructions.md"
+    },
+    {
+      "after": "01406f746c95e615b6baa2d086b7ac32e902f62657e9ab94f98668a6527785e5",
+      "before": null,
+      "path": ".github/workflows/o2c-agent-service-a2c-ci.yml"
+    },
+    {
+      "after": "c71733ee4cd1ec34b7a3d4b1a03671e948dd2ac9b78d80db56dbc9a151fa4c75",
+      "before": null,
+      "path": ".github/workflows/o2c-agent-service-ci.yml"
+    },
+    {
+      "after": "90f5de17cfce31d36cd1630e718d5eb13c79a41d156a82d08464c87c00e6133c",
+      "before": null,
+      "path": "o2c-agent-service/AGENTS.md"
+    },
+    {
+      "after": "288efe512c31a3d321649c15ea1dde726e9c35cbf4d525d7a65ebe8a94a7b380",
+      "before": null,
+      "path": "o2c-agent-service/CLAUDE.md"
+    },
+    {
+      "after": "a26fac8729dcadd29995ad56ff4b894bdb96d5796a31d0b61a5db92b8aee0cef",
+      "before": null,
+      "path": "o2c-agent-service/src/o2c_agent_service/agents/__init__.py"
+    },
+    {
+      "after": "ed23bc2b1cab8b3254aaa6ddeb4f978a0d1bcb858b2eebab5f0c465ecd5e5872",
+      "before": null,
+      "path": "o2c-agent-service/src/o2c_agent_service/services/bindings.py"
+    },
+    {
+      "after": "3bc65c39c0da975746d6a80d2a5116b275013353327cb262e6dcf061792d76ce",
+      "before": null,
+      "path": "o2c-agent-service/src/o2c_agent_service/tools/catalog.py"
+    },
+    {
+      "after": "e16a5e79194c5de5b2ad33e3027a983ff40c568afb9bf5296a5162fa27d99c30",
+      "before": null,
+      "path": "o2c-agent-service/tests/test_agents_contract.py"
+    },
+    {
+      "after": "4fa6cd19912e71c4e18f436f1ef38ac424e8d7fc54bde4c361f1a55f98bbd835",
+      "before": null,
+      "path": "o2c-agent-service/tests/test_bindings.py"
+    },
+    {
+      "after": "fdba6c66413ce60f90401347927d855323586132c05cd43375f9e5d1f8d9ab51",
+      "before": null,
+      "path": "o2c-agent-service/tests/test_conformance.py"
+    }
+  ],
+  "id": "chg-e1c603ce",
+  "kind": "upgrade",
+  "plan": {
+    "no_longer_generated": [
+      "o2c-agent-service/docs/aidlc/generated-workflows/a2c-ci.yml",
+      "o2c-agent-service/docs/aidlc/generated-workflows/ci.yml",
+      "o2c-agent-service/src/o2c_agent_service/generated/service.py"
+    ],
+    "version": {
+      "file": "pyproject.toml",
+      "from": "0.1.0",
+      "to": "0.1.0"
+    },
+    "yours": [
+      "o2c-agent-service/Dockerfile",
+      "o2c-agent-service/infra/main.tf",
+      "o2c-agent-service/pyproject.toml",
+      "o2c-agent-service/src/o2c_agent_service/agents/router_agent.py",
+      "o2c-agent-service/src/o2c_agent_service/services/validation.py"
+    ]
+  },
+  "prompt": null,
+  "prompt_sha256": null,
+  "run": null,
+  "tooling": {
+    "a2c_framework": "1.9.1",
+    "model": "template"
+  },
+  "verification": {}
+}

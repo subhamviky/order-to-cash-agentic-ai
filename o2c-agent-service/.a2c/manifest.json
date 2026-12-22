@@ -1,0 +1,131 @@
+{
+  "files": {
+    ".github/instructions/o2c-agent-service.instructions.md": "d8469acbbcf93dcd1f8e51d6ca2b57d4abf3e079974a01b81576969228ee450e",
+    ".github/workflows/o2c-agent-service-a2c-ci.yml": "01406f746c95e615b6baa2d086b7ac32e902f62657e9ab94f98668a6527785e5",
+    ".github/workflows/o2c-agent-service-ci.yml": "c71733ee4cd1ec34b7a3d4b1a03671e948dd2ac9b78d80db56dbc9a151fa4c75",
+    "o2c-agent-service/.devcontainer/devcontainer.json": "f00bad64f4fa3412b6f7a209c835b2fa06deed22319084598fa5557b12dfb88b",
+    "o2c-agent-service/.dockerignore": "68037e5d506c8e78f3e283483bf9f8129ad72e8a6b791fa6b43a5062941fa7e0",
+    "o2c-agent-service/.env.example": "7788cbee670f67205249a20c8f882d5a53eba94d4f200533c1bede758b5318dd",
+    "o2c-agent-service/.gitattributes": "05ef65504fbba693a90ab3798e7a6ac91fbde811ef18d6bba09ee62db7d60c59",
+    "o2c-agent-service/.gitignore": "f0800dcf1de617ff2881419f8f054dc42ab49d3ab038f67f645d99baf642b018",
+    "o2c-agent-service/AGENTS.md": "90f5de17cfce31d36cd1630e718d5eb13c79a41d156a82d08464c87c00e6133c",
+    "o2c-agent-service/CLAUDE.md": "288efe512c31a3d321649c15ea1dde726e9c35cbf4d525d7a65ebe8a94a7b380",
+    "o2c-agent-service/Dockerfile": "19825d16a446e79ec399bb049bf62b94afcef6b42d8d702d8e9faaa92cdaecc9",
+    "o2c-agent-service/LICENSE": "68d999bbceda8c8e1d60180798049fbd3b5d8651efe76295527ae0e0d2c92b54",
+    "o2c-agent-service/Makefile": "5ff53b3d802225c0d969583161db29e19eee56a921d63ebba05421628052fd3d",
+    "o2c-agent-service/README.md": "c63f264db34016d240b53e985eae67bb6c268f9552575e7f97bfd6a7741fe1cb",
+    "o2c-agent-service/docker-compose.yml": "142ed7979a839cab1f64f060904932fb3e92f2916a0c0fd8ab1e6d4e4922529c",
+    "o2c-agent-service/docs/a2c/spec.md": "46c9c052022dbd3939cb38946e2755fd0ab90883777770ebe0c741379e41ac0a",
+    "o2c-agent-service/infra/main.tf": "c9da72e2bf1760ff6fdcdcad5f877ca40fa64f118e25f1a0cacc1c4558da3d29",
+    "o2c-agent-service/infra/tests/gcp.tftest.hcl": "1020619845a3c9c4948826a0d45824a269a18ac1277a34573d61cd07deb17dac",
+    "o2c-agent-service/pyproject.toml": "6586f36bfecee74da1cbf9a91ea4f3c532234d59c2870495e2fe0eb3f0291898",
+    "o2c-agent-service/src/o2c_agent_service/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "o2c-agent-service/src/o2c_agent_service/agents/__init__.py": "a26fac8729dcadd29995ad56ff4b894bdb96d5796a31d0b61a5db92b8aee0cef",
+    "o2c-agent-service/src/o2c_agent_service/agents/router_agent.py": "02611402bdbe353c4b04466497b9cda1a3ece9fd4620730ae72f7819d8466159",
+    "o2c-agent-service/src/o2c_agent_service/config/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "o2c-agent-service/src/o2c_agent_service/generated/nfr.py": "d73ed5bda344ac140c9f050c1bcd1b56787e48d0d88073170e15cadd41f1be0b",
+    "o2c-agent-service/src/o2c_agent_service/generated/observability.py": "a8f522f9b9ca28585a2767ed2d582b7765f6fab27adbdb2524327f79400d5360",
+    "o2c-agent-service/src/o2c_agent_service/main.py": "986eef788bfdefa9dd3622ec19ad15fe7a191dd0f1aa8f7e49915ea637a4e190",
+    "o2c-agent-service/src/o2c_agent_service/models/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "o2c-agent-service/src/o2c_agent_service/routers/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "o2c-agent-service/src/o2c_agent_service/services/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "o2c-agent-service/src/o2c_agent_service/services/bindings.py": "ed23bc2b1cab8b3254aaa6ddeb4f978a0d1bcb858b2eebab5f0c465ecd5e5872",
+    "o2c-agent-service/src/o2c_agent_service/services/validation.py": "2a58516f0a5f0051ebe3e7f5b6929f795f738024b32c118c573351175af091bf",
+    "o2c-agent-service/src/o2c_agent_service/tools/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "o2c-agent-service/src/o2c_agent_service/tools/catalog.py": "3bc65c39c0da975746d6a80d2a5116b275013353327cb262e6dcf061792d76ce",
+    "o2c-agent-service/tests/test_agents_contract.py": "e16a5e79194c5de5b2ad33e3027a983ff40c568afb9bf5296a5162fa27d99c30",
+    "o2c-agent-service/tests/test_bindings.py": "4fa6cd19912e71c4e18f436f1ef38ac424e8d7fc54bde4c361f1a55f98bbd835",
+    "o2c-agent-service/tests/test_conformance.py": "fdba6c66413ce60f90401347927d855323586132c05cd43375f9e5d1f8d9ab51",
+    "o2c-agent-service/tests/test_health.py": "9cc328f6ac75c73815c8c08bb207a538982346456d7cba89186f93a20aa4fee0",
+    "o2c-agent-service/tests/test_nfr_contract.py": "7a746997e7c390a6d27f853d2d70e3ce42e8433b238478465a6a0282dd0e67fd"
+  },
+  "generator": "a2c-framework",
+  "origins": {
+    ".github/instructions/o2c-agent-service.instructions.md": {
+      "change_id": "chg-e1c603ce",
+      "origin": "generated"
+    },
+    ".github/workflows/o2c-agent-service-a2c-ci.yml": {
+      "change_id": "chg-e1c603ce",
+      "origin": "generated"
+    },
+    ".github/workflows/o2c-agent-service-ci.yml": {
+      "change_id": "chg-e1c603ce",
+      "origin": "generated"
+    },
+    "o2c-agent-service/AGENTS.md": {
+      "change_id": "chg-e1c603ce",
+      "origin": "generated"
+    },
+    "o2c-agent-service/CLAUDE.md": {
+      "change_id": "chg-e1c603ce",
+      "origin": "generated"
+    },
+    "o2c-agent-service/src/o2c_agent_service/agents/__init__.py": {
+      "change_id": "chg-e1c603ce",
+      "origin": "generated"
+    },
+    "o2c-agent-service/src/o2c_agent_service/services/bindings.py": {
+      "change_id": "chg-e1c603ce",
+      "origin": "generated"
+    },
+    "o2c-agent-service/src/o2c_agent_service/tools/catalog.py": {
+      "change_id": "chg-e1c603ce",
+      "origin": "generated"
+    },
+    "o2c-agent-service/tests/test_agents_contract.py": {
+      "change_id": "chg-e1c603ce",
+      "origin": "generated"
+    },
+    "o2c-agent-service/tests/test_bindings.py": {
+      "change_id": "chg-e1c603ce",
+      "origin": "generated"
+    },
+    "o2c-agent-service/tests/test_conformance.py": {
+      "change_id": "chg-e1c603ce",
+      "origin": "generated"
+    }
+  },
+  "request": {
+    "a2c_sdlc": {
+      "enabled": true,
+      "mandatory_nfrs": [
+        "Audit",
+        "HumanApproval"
+      ],
+      "project_type": "FastAPI Microservice",
+      "target_cloud": "gcp"
+    },
+    "context": {
+      "build_tool": "poetry",
+      "dependencies": [
+        "e2a-framework @ git+https://github.com/subhamviky/e2a-framework.git@v1.1.0",
+        "capability-oriented-dsa @ git+https://github.com/subhamviky/capability-oriented-dsa.git@v0.2.0",
+        "httpx>=0.27",
+        "pyyaml>=6.0"
+      ],
+      "dev_dependencies": [],
+      "license": "Apache-2.0",
+      "package_name": "o2c_agent_service",
+      "platform": "gcp",
+      "project_name": "o2c-agent-service",
+      "project_type": "fastapi_microservice",
+      "repository_layout": "monorepo",
+      "runtime": "python",
+      "runtime_version": "3.12",
+      "source": "inline"
+    },
+    "harness": {
+      "abstract_class_source": "package",
+      "agent_name": "RouterAgent",
+      "domain": "order-to-cash",
+      "generator_type": "e2a_inherited",
+      "package_name": "e2a_base"
+    },
+    "prompt": {
+      "user_prompt": "Natural-language front door of the Order-to-Cash landscape: a router agent hands each request to a specialist agent in an E2A workflow (order execution, finance status, policy knowledge); material actions run only through governed tools with typed physical outcomes against the settlement and reconciliation services, large orders wait for human approval, and policy answers are grounded by hybrid retrieval and checked by release gates."
+    },
+    "tenant_id": "o2c"
+  },
+  "version": "1.9.1"
+}

@@ -1,0 +1,29 @@
+name: o2c-agent-service ci
+
+on:
+  push:
+    branches: [main]
+    paths: ["o2c-agent-service/**", ".github/workflows/o2c-agent-service-*.yml"]
+  pull_request:
+    paths: ["o2c-agent-service/**", ".github/workflows/o2c-agent-service-*.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: o2c-agent-service
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: pipx install "poetry>=2.0,<3"
+      - run: poetry install --no-interaction
+      - run: poetry run pytest -q
+      - name: Release gate (E2A ProjectReleaseGate; the tests ran in the step above)
+        run: |
+          poetry run python -m e2a.release --skip-tests --report release-gate-report.json
