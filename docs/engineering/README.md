@@ -2,7 +2,7 @@
 
 | Area | Document |
 |---|---|
-| Decisions | [ADRs](adr/README.md) (11) |
+| Decisions | [ADRs](adr/README.md) (12) |
 | Learning from failure | [Post-incident reviews](postmortems/README.md) (2 here; the stock exhaustion is platform review 0002) |
 | Security | [Threat model](security/threat-model.md), [data classification](security/data-classification.md) |
 | Reliability | [SLOs](operations/slo-and-error-budget.md), [incident response](operations/incident-response.md), [disaster recovery](operations/disaster-recovery.md) |
