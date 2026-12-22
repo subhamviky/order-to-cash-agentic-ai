@@ -465,7 +465,7 @@ AI-DLC generated the scaffold of `o2c-agent-service`; the domain logic was compl
 
 The upgrade had no manifest to start from (the service was scaffolded by A2C v1.1.0, before manifests), so it used the untouched scaffold on the `aidlc/o2c-agent-service` branch as its baseline. It replaced no file; five files the project had changed got a patch to review, which was not applied. It also added generated contract tests (`test_agents_contract.py`, `test_bindings.py`, `test_conformance.py`) and the modules they need.
 
-The same gate was trialled on the payment reconciliation engine on 21 December 2026 (synthetic data, CI): one pull request held for the label, one passed and one failed because it added a dependency. That proves the gate's rules, not the quality of any coding agent's changes. The A2C version that provides the gate is merged but not yet released, so the workflow is pinned to a commit. See [ADR 0012](../engineering/adr/0012-every-pull-request-runs-the-aidlc-verify-gate.md).
+The same gate was trialled on the payment reconciliation engine on 21 December 2026 (synthetic data, CI): one pull request held for the label, one passed and one failed because it added a dependency. That proves the gate's rules, not the quality of any coding agent's changes. A2C v1.10.0 provides the gate, and the workflow is pinned to that release. See [ADR 0012](../engineering/adr/0012-every-pull-request-runs-the-aidlc-verify-gate.md).
 
 ## 14. Gaps, Deviations and Backlog
 
