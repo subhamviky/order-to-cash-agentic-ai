@@ -10,5 +10,6 @@ All notable changes to this project are documented in this file. The format foll
 - Online evaluation records: with `O2C_EVAL_RECORDS` set, the settled runs E2A samples (`ONLINE_EVAL_SAMPLE_RATE`) are written as redacted JSON lines. The landscape demo records every run and promotes low-scoring, fallback and refused runs into candidate cases for review (workflow artifact `o2c-online-evaluation`).
 
 ### Changed
+- Scaffold upgraded to a2c-framework 1.9.1 (from baseline).
 - E2A and e2a-adapters v1.8.0 → v1.9.1.
 - The router's degraded answer names its reason, UNCLASSIFIED.

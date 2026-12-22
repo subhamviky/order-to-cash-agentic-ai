@@ -1,0 +1,22 @@
+name: aidlc-verify
+
+# The AI-DLC gate on every pull request, whoever wrote it (a person, aidlc-change or a managed
+# coding agent): path rules, compile, E2A conformance against the base, secret scan, A2C critic.
+# A maintainer's allowance for one pull request: the labels aidlc:allow-infra and
+# aidlc:regeneration (an A2C upgrade). Tests stay in o2c-ci.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+
+permissions:
+  contents: read
+
+jobs:
+  aidlc-verify:
+    # a2c-framework main at the merge of aidlc-verify (unreleased; move to the release tag once tagged)
+    uses: subhamviky/a2c-framework/.github/workflows/aidlc-verify.yml@156d8504b76c18ab8634b3337fd011c074d224e5
+    with:
+      project: o2c-agent-service
+      a2c_ref: 156d8504b76c18ab8634b3337fd011c074d224e5
+      allow_infra: ${{ contains(github.event.pull_request.labels.*.name, 'aidlc:allow-infra') }}
+      allow_regeneration: ${{ contains(github.event.pull_request.labels.*.name, 'aidlc:regeneration') }}
