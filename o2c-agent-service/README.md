@@ -33,6 +33,12 @@ make run
 make test
 ```
 
+## The API contract
+
+- `api/openapi.json` is the service's OpenAPI document, as the app produces it. To regenerate it, run `python scripts/export_openapi.py`; to check it is current, add `--check`.
+- `api/examples.json` holds synthetic example requests.
+- `tests/test_api_contract.py` keeps both honest: the document must equal the app's, and each example must be accepted by its route's parameters and body model.
+
 ## Project Structure
 
 ```
