@@ -2,7 +2,7 @@
 
 **Related concrete-agent implementation reference:** [Business case, use cases, HLD/LLD, security, tests and evidence limits](https://github.com/subhamviky/e2a-managed-providers/blob/main/docs/design/CONCRETE_AGENTS_DESIGN.md). The Order-to-Cash application can consume governed agent capabilities, but the separate synthetic concrete-agent examples are not evidence of live integration or autonomous order mutations.
 
-**Reading paths by role:** [applied AI architect or specialist solutions architect, forward deployed or applied AI engineer, or platform architect (agentic AI first, then charging and settlement)](https://github.com/subhamviky/enterprise-agentic-showcase/blob/main/docs/PORTFOLIO_ARCHITECTURE_AND_NAVIGATION.md#start-here-choose-a-reading-path) — one shared professional foundation, three routes through the repositories.
+**Reading paths by role:** [applied AI architect or specialist solutions architect, forward deployed or applied AI engineer, or agentic AI platform architect, including charges, settlement and payment platforms](https://github.com/subhamviky/enterprise-agentic-showcase/blob/main/docs/PORTFOLIO_ARCHITECTURE_AND_NAVIGATION.md#start-here-choose-a-reading-path) — one shared professional foundation, three routes through the repositories.
 
 ![Order-to-Cash Agentic AI Platform](docs/assets/order-to-cash-banner.png)
 
