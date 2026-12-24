@@ -2,6 +2,12 @@
 
 Newest first. [Keep a Changelog](https://keepachangelog.com). Released by commit and Cloud Run revision.
 
+## 24 December 2026
+### Changed
+- Pin E2A to v1.20.2, its adapters to 1.13.1 (same tag) and optional managed providers to v0.3.3. No service code changed.
+- The Firestore stores now recognise their own write when the database's answer was lost, so a saved write is not reported as a conflict. Each write stores one extra field; existing data needs no change.
+- From the same releases, for the workflow: a step that fails after its own posting no longer frees the request key, a failed step ends the workflow, and a request cannot approve itself. The approval store keeps the new checkpoint field; approvals that are already waiting still resume.
+
 ## 22 December 2026
 ### Added
 - **The published API contract (`o2c-agent-service/api/`):**

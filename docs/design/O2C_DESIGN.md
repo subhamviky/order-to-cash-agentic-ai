@@ -19,7 +19,7 @@
 
 ## Current implementation and release context
 
-The service uses E2A and adapter source v1.18.0 and optionally enables the Gemini provider pinned at v0.2.7. Its [service manifest](../../o2c-agent-service/pyproject.toml) declares these versions. Order and scheduled recovery retain their existing deterministic and E2A-governed paths. The order application owns order policy and its durable outcomes. Settlement and reconciliation retain ownership of their separate authoritative records. The ecosystem includes a separate adaptive finance assistant whose evidence and dependency combinations apply to that service.
+The service uses E2A and adapter source v1.20.2 and optionally enables the Gemini provider pinned at v0.3.3. Its [service manifest](../../o2c-agent-service/pyproject.toml) declares these versions. Order and scheduled recovery retain their existing deterministic and E2A-governed paths. The order application owns order policy and its durable outcomes. Settlement and reconciliation retain ownership of their separate authoritative records. The ecosystem includes a separate adaptive finance assistant whose evidence and dependency combinations apply to that service.
 
 ## 1. Introduction
 
