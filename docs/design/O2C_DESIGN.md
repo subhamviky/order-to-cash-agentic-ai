@@ -1,5 +1,9 @@
 # Order-to-Cash Agentic AI — Design
 
+<!-- e2a-docs-link -->
+**Documentation:** [E2A documentation website](https://subhamviky.github.io/e2a-docs/) · [E2A Core](https://subhamviky.github.io/e2a-docs/core/) · [Core manual (PDF)](https://github.com/subhamviky/e2a-docs/blob/main/pdf/E2A_Core_Manual.pdf)
+<!-- /e2a-docs-link -->
+
 ### High-Level and Low-Level Design
 
 *This document describes `o2c-agent-service`, the natural-language front door of the Order-to-Cash landscape. Sales, finance, approvers and other agents talk to one assistant. Agents understand the request and propose; deterministic controls authorize, execute and confirm every material action (stock, money) through governed tools with typed outcomes, against `settlement-service` and `reconciliation-service`. The document covers the design from the requirements down to class contracts, as the code on `main` implements it. It follows the structure of the E2A, A2C and e2a-managed-providers design documents, and refers to them rather than repeating them.*

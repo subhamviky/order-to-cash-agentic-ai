@@ -1,5 +1,9 @@
 # Design documents
 
+<!-- e2a-docs-link -->
+**Documentation:** [E2A documentation website](https://subhamviky.github.io/e2a-docs/) · [E2A Core](https://subhamviky.github.io/e2a-docs/core/) · [Core manual (PDF)](https://github.com/subhamviky/e2a-docs/blob/main/pdf/E2A_Core_Manual.pdf)
+<!-- /e2a-docs-link -->
+
 | Document | PDF | Covers |
 |---|---|---|
 | [Order-to-Cash Agentic AI — Design](O2C_DESIGN.md) | [PDF](O2C_Design_Document.pdf) | `o2c-agent-service`: HLD (context, framework fit, Google Cloud deployment, integration and contracts, identity, model access) and LLD (data, class model and contracts, sequences, states, failure model, configuration, verification, gaps) |

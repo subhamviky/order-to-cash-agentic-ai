@@ -10,6 +10,12 @@
 > talk to one assistant; agents understand the request, but every material action runs through
 > governed tools with typed outcomes against the two systems of record.
 
+<!-- e2a-docs-link -->
+
+**Framework documentation:** this project is built on E2A. [E2A documentation website](https://subhamviky.github.io/e2a-docs/) · [E2A Core](https://subhamviky.github.io/e2a-docs/core/) · [How-to guides](https://subhamviky.github.io/e2a-docs/core/guides/) · [Providers](https://subhamviky.github.io/e2a-docs/providers/)
+
+<!-- /e2a-docs-link -->
+
 <!-- design-docs-link -->
 
 **Design documents:** [this repository's design documents, Markdown and PDF](#design-documents) · [every design document across the portfolio](https://github.com/subhamviky/subhamviky/blob/main/DESIGN_DOCUMENTS.md)
