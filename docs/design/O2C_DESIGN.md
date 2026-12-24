@@ -19,7 +19,7 @@
 
 ## Current implementation and release context
 
-The service uses E2A and adapter source v1.20.2 and optionally enables the Gemini provider pinned at v0.3.3. Its [service manifest](../../o2c-agent-service/pyproject.toml) declares these versions. Order and scheduled recovery retain their existing deterministic and E2A-governed paths. The order application owns order policy and its durable outcomes. Settlement and reconciliation retain ownership of their separate authoritative records. The ecosystem includes a separate adaptive finance assistant whose evidence and dependency combinations apply to that service.
+The service uses E2A and adapter source v1.22.0 and optionally enables the Gemini provider pinned at v0.4.1. Its [service manifest](../../o2c-agent-service/pyproject.toml) declares these versions. Order and scheduled recovery retain their existing deterministic and E2A-governed paths. The order application owns order policy and its durable outcomes. Settlement and reconciliation retain ownership of their separate authoritative records. The ecosystem includes a separate adaptive finance assistant whose evidence and dependency combinations apply to that service.
 
 ## 1. Introduction
 
@@ -359,7 +359,7 @@ All state is on two E2A ports chosen by `O2C_STATE_BACKEND`: a `BaseTransactiona
 | `POST /api/v1/orders/{id}/recover` | `200` the order after recovery · `404` |
 | `GET /api/v1/usage` | Simulated model calls, tokens and cost |
 | `POST /mcp` | JSON-RPC 2.0 |
-| `POST /internal/events/publish` | `{status, published, failed_keys}`; SKIPPED_LOCKED when another sweeper holds the lease |
+| `POST /internal/events/publish` | `{status, published, failed_keys, errors, parked}`; SKIPPED_LOCKED when another sweeper holds the lease |
 | `POST /internal/orders/recover` | `{checked, finished, still_open, removed}`: the scheduled sweep of unfinished orders |
 | `GET /health` | `{status: UP}` |
 
