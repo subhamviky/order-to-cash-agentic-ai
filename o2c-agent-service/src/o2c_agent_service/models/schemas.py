@@ -44,8 +44,9 @@ class Approval(BaseModel):
     order_request: OrderRequest
     amount: Decimal
     idempotency_key: str
-    status: Literal["PENDING", "APPROVED", "REJECTED"] = "PENDING"
+    status: Literal["PENDING", "APPROVED", "REJECTED", "EXPIRED"] = "PENDING"
     decided_by: Optional[str] = None
+    expires_at: Optional[float] = None                       # epoch seconds; None: it was saved without a limit
     state: Dict[str, Any] = Field(default_factory=dict)      # the dehydrated workflow state
 
 

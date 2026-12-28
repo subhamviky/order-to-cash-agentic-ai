@@ -19,7 +19,7 @@
 
 ## Current implementation and release context
 
-The service uses E2A and adapter source v1.22.0 and optionally enables the Gemini provider pinned at v0.4.1. Its [service manifest](../../o2c-agent-service/pyproject.toml) declares these versions. Order and scheduled recovery retain their existing deterministic and E2A-governed paths. The order application owns order policy and its durable outcomes. Settlement and reconciliation retain ownership of their separate authoritative records. The ecosystem includes a separate adaptive finance assistant whose evidence and dependency combinations apply to that service.
+The service uses E2A and adapter source v1.27.0 and optionally enables the Gemini provider pinned at v0.6.1. Its [service manifest](../../o2c-agent-service/pyproject.toml) declares these versions. Order and scheduled recovery retain their existing deterministic and E2A-governed paths. The order application owns order policy and its durable outcomes. Settlement and reconciliation retain ownership of their separate authoritative records. The ecosystem includes a separate adaptive finance assistant whose evidence and dependency combinations apply to that service.
 
 ## 1. Introduction
 
@@ -162,7 +162,7 @@ Sections 5 to 13 describe this current state; Section 14 records the remaining d
 | I-3 | Stock never goes below zero, and is never reserved or released twice for one order. | `InventoryStore`: compare-and-set loops; a keyed change records its key in the same write and is not repeated |
 | I-4 | A declined payment never keeps stock. | `apply_settlement_result` → `release_stock` |
 | I-5 | Nothing is reserved or charged before a required approval. | `ApprovalStage` runs after `_prepare` and before `_act` |
-| I-6 | An approval is decided once, by a finance approver who is not the requester. | `ApprovalStore.decide` (CAS on PENDING), `_authorize_decision` |
+| I-6 | An approval is decided once, by a finance approver who is not the requester. | `ApprovalStore.decide` (CAS on PENDING), `_authorize_decision`; `expires_at` ends the time to decide |
 | I-7 | Every committed order change has exactly one pending event, and no event announces an uncommitted change. | `put_if_version(..., outbox=[event])` in one commit |
 | I-8 | A caller only sees and acts on its own tenant's orders, approvals and tools. | `Caller` from verified claims; stores filter by tenant; MCP adds the caller's tenant |
 
@@ -283,7 +283,7 @@ All state is on two E2A ports chosen by `O2C_STATE_BACKEND`: a `BaseTransactiona
 |---|---|---|
 | Order | `order:<order_id>` | `Order`: tenant, customer, sku, quantity, amount, currency, status, requester, approver, idempotency key, settlement id and status, reason. `create` is insert-once; `update` is a compare-and-set that fails on a concurrent change. |
 | Stock | `stock:<sku>` | `{available, applied}`. `applied` holds the keys (`ORD-…:reserve`, `ORD-…:release`) of changes made for orders not yet final, written in the same compare-and-set as the change; dropped when the order is final. Created if absent at start-up, so a restart never resets reserved stock. |
-| Approval | `approval:<checkpoint_id>` | `{approval, checkpoint}`: the `Approval` (requester, order request, amount, key, status, decider, dehydrated state) and E2A's checkpoint |
+| Approval | `approval:<checkpoint_id>` | `{approval, checkpoint}`: the `Approval` (requester, order request, amount, key, status, decider, end of the time to decide, dehydrated state) and E2A's checkpoint |
 | Approval index | `approvals:<tenant>:head`, `…:page:<n>` | `PagedIndex`: pages of 500 ids, compare-and-set appends; keeps every document below Firestore's size limit |
 | Idempotency claim | E2A layout | One per tenant and key: fingerprint, state (IN_PROGRESS, SUCCEEDED, UNKNOWN …), owner, expiry, replayable result |
 | Outbox record | E2A layout, `order-events` | Destination, body, attributes, tenant, idempotency key; pending until the sweeper publishes it |
@@ -341,7 +341,7 @@ All state is on two E2A ports chosen by `O2C_STATE_BACKEND`: a `BaseTransactiona
 | `O2CMCPServer` (`BaseMCPServer`) | Registers `check_stock` and `get_order` with `wrap_api_as_tool`; `_call_tool` overwrites the tenant with the caller's |
 | `OrderStore` | `create` (insert-once), `update` (CAS, raises on conflict), `get` (tenant-filtered); events in the same commit when the store has an outbox |
 | `InventoryStore` | `available`, `applied`; `reserve(sku, qty, key)` and `release(sku, qty, key)` as compare-and-set loops, a keyed change made at most once; `forget(sku, *keys)` |
-| `ApprovalStore` (`BaseCheckpointStore`) | `save` (insert-once, then index), `load` (tenant-checked, with status), `decide` (PENDING → APPROVED or REJECTED, one CAS), `get`, `list` |
+| `ApprovalStore` (`BaseCheckpointStore`) | `save` (insert-once, then index), `load` (tenant-checked, with status), `decide` (PENDING → APPROVED, REJECTED or EXPIRED, one CAS), `get`, `list` (both show an overdue approval as EXPIRED) |
 | `PagedIndex` | `append` (CAS; a full page opens the next), iteration without duplicates |
 | `O2CRecovery` (`BaseReconciliationService`) | `_fetch_dlq_entries`: the order if RESERVING, PENDING_PAYMENT or PAYMENT_UNKNOWN. The inherited `reconcile()` takes over its claim only when the request is finished or its lease expired. `_confirm_physical_outcome`: `advance_order` with the same keys, then the outcome of the order's status, and the replayable result. `_replay_dlq_entry`: true (CANCELLED or REFUSED is final). |
 | `PolicyRAGPipeline` (`BaseRAGPipeline`) | `_rerank`: DSA `SEQUENCE`/`QUERY`/`TOP_K`. `_evaluate_answer`: share of sentences that cite a retrieved policy and whose content words (≥ 60 %) appear in it. |
@@ -354,7 +354,7 @@ All state is on two E2A ports chosen by `O2C_STATE_BACKEND`: a `BaseTransactiona
 |---|---|
 | `POST /api/v1/assistant` `{text}`, optional `Idempotency-Key` | `200` `AssistantResponse` with `status` COMPLETED, AWAITING_APPROVAL, NEEDS_CLARIFICATION, REFUSED, REPLAYED, CONFLICT, IN_PROGRESS, RECOVERY_REQUIRED, FAILED_FINAL or FAILED · `400` · `401`/`403` · `503` (admission control) |
 | `GET /api/v1/approvals?status=` | The tenant's approvals |
-| `POST /api/v1/approvals/{id}/approve` · `/reject` | `200` the resumed order or the rejection · `403` wrong role, own order or already decided · `404` |
+| `POST /api/v1/approvals/{id}/approve` · `/reject` | `200` the resumed order or the rejection · `403` wrong role, own order or already decided · `404` · `410` not decided in time |
 | `GET /api/v1/orders/{id}` | `200` · `404` |
 | `POST /api/v1/orders/{id}/recover` | `200` the order after recovery · `404` |
 | `GET /api/v1/usage` | Simulated model calls, tokens and cost |
@@ -369,7 +369,7 @@ All state is on two E2A ports chosen by `O2C_STATE_BACKEND`: a `BaseTransactiona
 
 ![Figure 6 — Placing a large order](images/05_seq_place_order.png)
 
-A small order runs the same path without the pause: `ApprovalStage` passes and `_act` runs in the first request. A rejection decides the checkpoint REJECTED and ends: nothing was reserved or charged.
+A small order runs the same path without the pause: `ApprovalStage` passes and `_act` runs in the first request. A rejection decides the checkpoint REJECTED and ends: nothing was reserved or charged. An approval that nobody decides within `approval.expires_after_hours` (24) becomes EXPIRED. There is no timer: E2A checks the time when someone decides it or sends the order again. A late decision gets `410`, and the same order sent again opens a new approval.
 
 ### 9.2 Recovering an unfinished order
 
@@ -439,7 +439,7 @@ A small order runs the same path without the pause: `ApprovalStage` passes and `
 | `E2A_WORKLOAD_IDENTITY=gcp`, `E2A_WORKLOAD_ENTRA_TENANT`, `E2A_WORKLOAD_ENTRA_CLIENT_ID`, `E2A_WORKLOAD_TOKEN_SCOPES` | unset (no token) | This service's own token on calls to settlement and reconciliation (`workload.tf`, SI-01) |
 | `E2A_IDENTITY_CLAIM_MAP`, `E2A_IDENTITY_TRUSTED_ISSUERS` | Identity Platform preset; any issuer | Claim mapping |
 | `ENVIRONMENT` | — | Label |
-| `policies/governance.yaml` | in the repository | Entitlements, tools, approval threshold 5000.00, approver role, four eyes, firewall, masks, capacity |
+| `policies/governance.yaml` | in the repository | Entitlements, tools, approval threshold 5000.00, approver role, four eyes, time to decide, firewall, masks, capacity |
 | `policies/catalog.yaml` | in the repository | Tenant, customers, products, accounts |
 | Workflow config (`O2CAssistant`) | `min_confidence` 0.85, `max_latency` 15 s, `timeout` 5 s, `retries` 2 | Agent and tool behaviour |
 | Terraform variables | `max_instance_count` 3, `events_publish_schedule` every minute, `invoker_members` [], `identity_source` `gcp_api_gateway` | Deployment |

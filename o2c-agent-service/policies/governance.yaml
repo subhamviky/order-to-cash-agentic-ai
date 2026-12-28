@@ -17,6 +17,7 @@ approval:
   threshold: "5000.00"         # orders above this amount wait for a human decision
   approver_role: finance-approver
   four_eyes: true              # the requester can never approve their own order
+  expires_after_hours: 24      # an order nobody decides in this time is EXPIRED: it cannot be approved, order again
 
 firewall:                      # ingress: requests matching any pattern are refused
   injection_patterns:

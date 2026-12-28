@@ -2,6 +2,16 @@
 
 Newest first. [Keep a Changelog](https://keepachangelog.com). Released by commit and Cloud Run revision.
 
+## 28 December 2026
+### Added
+- **An approval that nobody decides in time expires.** After `approval.expires_after_hours` in `policies/governance.yaml` (24), it is listed as `EXPIRED` and a decision gets `410`. Nothing was reserved or charged. The same order, sent again with the same key, opens a new approval. An `Approval` has the new field `expires_at`. Approvals that already wait have no limit and work as before.
+
+### Changed
+- Pin E2A to v1.27.0, its adapters to 1.17.0 (same tag) and optional managed providers to v0.6.1.
+- **MCP `tools/list` returns `{"tools": [...]}`, the protocol's own form.** It was a bare list. A client written for the old form must read `result.tools`.
+- **A material call is sent again after a lost answer only because its receiver de-duplicates.** E2A now sends it once, unless the tool says that its receiver honours the idempotency key. The settlement and stock tools say so.
+- E2A's firewall searches every text field of the request, not only the question. A repeated order keeps its one approval, as one atomic create.
+
 ## 24 December 2026
 ### Changed
 - Pin E2A to v1.22.0, its adapters to 1.14.0 (same tag) and optional managed providers to v0.4.1. No service code changed.

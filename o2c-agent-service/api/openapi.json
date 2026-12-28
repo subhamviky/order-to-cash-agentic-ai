@@ -22,6 +22,17 @@
             ],
             "title": "Decided By"
           },
+          "expires_at": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At"
+          },
           "idempotency_key": {
             "title": "Idempotency Key",
             "type": "string"
@@ -43,7 +54,8 @@
             "enum": [
               "PENDING",
               "APPROVED",
-              "REJECTED"
+              "REJECTED",
+              "EXPIRED"
             ],
             "title": "Status",
             "type": "string"

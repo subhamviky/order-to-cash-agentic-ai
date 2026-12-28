@@ -1,5 +1,6 @@
 """HTTP surface, MCP server, and the AI-DLC release gate."""
 import json
+import time
 
 from fastapi.testclient import TestClient
 
@@ -39,7 +40,7 @@ def test_http_errors(assistant):
 def test_mcp_lists_and_calls_tools(assistant):
     client = TestClient(build_app(assistant))
     listed = client.post("/mcp", headers=H, json={"jsonrpc": "2.0", "id": 1, "method": "tools/list"}).json()
-    assert {t["name"] for t in listed["result"]} == {"check_stock", "get_order"}
+    assert {t["name"] for t in listed["result"]["tools"]} == {"check_stock", "get_order"}
     called = client.post("/mcp", headers=H, json={"jsonrpc": "2.0", "id": 2, "method": "tools/call",
                                                   "params": {"name": "check_stock", "arguments": {"sku": "SKU-200"}}})
     assert "'available': 200" in called.json()["result"]["content"][0]["text"]
@@ -123,3 +124,22 @@ def test_an_opaque_request_id_containing_4111_is_kept_and_the_card_is_not():
     assert "4111 1111 1111 1111" not in dumped
     assert "4111-1111-1111-1111" not in dumped
     assert "4111111111111111" not in dumped
+
+
+def test_an_approval_nobody_decides_in_time_expires(assistant, monkeypatch):
+    client = TestClient(build_app(assistant))
+    order = {"text": "Order 4 units of SKU-300 for customer CUST-GLOBEX"}
+    headers = {**H, "Idempotency-Key": "late-order"}
+    first = client.post("/api/v1/assistant", headers=headers, json=order).json()["approval_id"]
+    now = time.time()
+    monkeypatch.setattr(time, "time", lambda: now + 24 * 3600 + 1)
+    assert client.get("/api/v1/approvals?status=PENDING", headers=H).json() == []
+    decider = {**H, "X-User-Id": "u-approver", "X-User-Role": "finance-approver"}
+    late = client.post(f"/api/v1/approvals/{first}/approve", headers=decider)
+    assert late.status_code == 410 and "order again" in late.json()["detail"]
+    assert [a["status"] for a in client.get("/api/v1/approvals", headers=H).json()] == ["EXPIRED"]
+    # the same order, sent again, opens a new approval, and that one works
+    second = client.post("/api/v1/assistant", headers=headers, json=order).json()
+    assert second["status"] == "AWAITING_APPROVAL" and second["approval_id"] != first
+    done = client.post(f"/api/v1/approvals/{second['approval_id']}/approve", headers=decider).json()
+    assert done["order"]["status"] == "PAID"

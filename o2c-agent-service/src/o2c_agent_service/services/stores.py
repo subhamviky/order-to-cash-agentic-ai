@@ -167,21 +167,25 @@ class InventoryStore:
 class ApprovalStore(BaseCheckpointStore):
     """The perimeter where a paused order waits for a human decision: E2A's checkpoint
     store (BaseWorkflow saves the checkpoint, resume() decides it exactly once), with each
-    checkpoint also listed as an Approval for the API."""
+    checkpoint also listed as an Approval for the API. E2A expires an approval when someone decides it or
+    sends the order again; get() and list() already show it as EXPIRED from its time on."""
+    save_if_absent = True                    # one atomic create: a repeated order keeps its one approval
 
     def __init__(self, db: Optional[BaseTransactionalStore] = None) -> None:
         self._db = db or InMemoryTransactionalStore()
 
-    def save(self, checkpoint, config=None, **kwargs) -> None:
+    def save(self, checkpoint, config=None, **kwargs) -> bool:
         state = checkpoint["state"]
         approval = Approval(approval_id=checkpoint["checkpoint_id"], tenant_id=checkpoint["tenant_id"],
                             requested_by=checkpoint["requested_by"],
                             order_request=OrderRequest(**state["order_request"]),
                             amount=Decimal(str(state["amount"])), idempotency_key=checkpoint["idempotency_key"],
-                            state=state)
+                            expires_at=checkpoint.get("expires_at"), state=state)
         record = {"approval": approval.model_dump(mode="json"), "checkpoint": checkpoint}
-        if self._db.put_if_version(f"approval:{approval.approval_id}", record, None).committed:
-            self._index(approval.tenant_id, approval.approval_id)
+        if not self._db.put_if_version(f"approval:{approval.approval_id}", record, None).committed:
+            return False
+        self._index(approval.tenant_id, approval.approval_id)
+        return True
 
     def _index(self, tenant_id: str, approval_id: str) -> None:
         """The tenant's approval ids, in a paged index (compare-and-set): every instance lists the
@@ -195,7 +199,7 @@ class ApprovalStore(BaseCheckpointStore):
         return dict(raw["checkpoint"], status=raw["approval"]["status"])
 
     def decide(self, checkpoint_id, status, decided_by, config=None, **kwargs) -> bool:
-        """PENDING -> APPROVED | REJECTED as one compare-and-set."""
+        """PENDING -> APPROVED | REJECTED | EXPIRED as one compare-and-set."""
         raw, version = self._db.get_versioned(f"approval:{checkpoint_id}") or (None, None)
         if raw is None or raw["approval"]["status"] != "PENDING":
             return False
@@ -206,7 +210,11 @@ class ApprovalStore(BaseCheckpointStore):
     def get(self, tenant_id: str, approval_id: str) -> Optional[Approval]:
         raw = self._db.get(f"approval:{approval_id}")
         approval = Approval.model_validate(raw["approval"]) if raw else None
-        return approval if approval and approval.tenant_id == tenant_id else None
+        if approval is None or approval.tenant_id != tenant_id:
+            return None
+        if approval.status == "PENDING" and approval.expires_at is not None and time.time() >= approval.expires_at:
+            approval.status = "EXPIRED"
+        return approval
 
     def list(self, tenant_id: str, status: Optional[str] = None) -> List[Approval]:
         ids = PagedIndex(self._db, f"approvals:{tenant_id}").ids()

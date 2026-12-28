@@ -3,8 +3,8 @@
 execute() (inherited, public) validates the input, applies the commit gate, and runs the
 call through the per-tool ResiliencePolicy (retry budget, circuit breaker, bulkhead).
 Agents reach a tool only through E2A's io_read (reads, retried freely) or io_modify
-(material = True: always with an idempotency key; a transport failure is UNKNOWN, never a
-blind retry), limited by the governance tool_policy. Every result carries
+(material = True: always with an idempotency key; a lost answer is sent again only with the
+same key, to a receiver that honours it, else it is UNKNOWN), limited by the governance tool_policy. Every result carries
 physical_success and a typed outcome: the agent's text is never the truth. The tenant
 comes from the request context (or, for MCP calls, from the server's caller).
 Calls to the other services carry this service's own token when a credential provider is bound
@@ -24,6 +24,9 @@ class HttpJsonTool(RestToolService):
                  transport: Optional[httpx.AsyncBaseTransport] = None, material: bool = False) -> None:
         self.name, self.base_url, self.method, self.path = name, base_url.rstrip("/"), method, path
         self.required, self.material = required, material
+        # E2A sends a material call again after a lost answer only to a receiver that de-duplicates on the
+        # idempotency key (v1.23.0). settlement-service does (its idempotency_record table).
+        self.honours_idempotency_key = material
         self.success = success or (lambda status, body: 200 <= status < 300)
         self.definitive = definitive or (lambda status, body: 400 <= status < 500)
         self.transport = transport
@@ -70,6 +73,7 @@ class LocalTool(BaseToolService):
     def __init__(self, name: str, fn: Callable[[Dict[str, Any]], Dict[str, Any]], required: tuple = (),
                  material: bool = False) -> None:
         self.name, self.fn, self.required, self.material = name, fn, required, material
+        self.honours_idempotency_key = material            # stock changes are keyed (InventoryStore._change)
 
     def _get_endpoint(self, config=None, tenant_id=None, **kwargs):
         return f"local://{self.name}"

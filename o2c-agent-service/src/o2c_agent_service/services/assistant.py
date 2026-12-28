@@ -43,6 +43,10 @@ class Forbidden(Exception):
     """The caller may not do this (HTTP 403)."""
 
 
+class Expired(Exception):
+    """The approval was not decided in time (HTTP 410)."""
+
+
 class NotFound(Exception):
     """No such approval or order for this tenant (HTTP 404)."""
 
@@ -173,8 +177,9 @@ class O2CAssistant:
 
     # ------------------------------------------------------------------- helpers
     def _request_config(self) -> Dict:
-        """The policy's current token budget: a policy change applies to the next request."""
-        return {**self.config, "max_token_budget": self.policy.max_token_budget}
+        """The policy's current token budget and approval time: a policy change applies to the next request."""
+        return {"approval_ttl_seconds": self.policy.approval_ttl_seconds, **self.config,
+                "max_token_budget": self.policy.max_token_budget}
 
     def _decide(self, approval_id, tenant_id, decision) -> Dict:
         try:
@@ -183,6 +188,9 @@ class O2CAssistant:
         except ResumeRefused as refused:
             if refused.code == "UNKNOWN_CHECKPOINT":
                 raise NotFound(f"approval {approval_id}") from refused
+            if refused.code == "APPROVAL_EXPIRED":
+                raise Expired(f"approval {approval_id} expired: it was not decided in time, nothing was reserved or "
+                              "charged; order again") from refused
             raise Forbidden(refused.reason) from refused
 
     def _check(self, agent_name: str, state: Dict) -> None:
