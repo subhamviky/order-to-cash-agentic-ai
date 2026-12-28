@@ -6,7 +6,7 @@ Source: `o2c-agent-service/src/o2c_agent_service/`. On Cloud Run the service is 
 |---|---|---|
 | `POST /api/v1/assistant` `{"text": "..."}`, optional `Idempotency-Key` | natural-language front door: place an order, ask its status, payment exceptions, policy questions | 200 `AssistantResponse` with `status` COMPLETED, AWAITING_APPROVAL, NEEDS_CLARIFICATION, REFUSED, REPLAYED, CONFLICT, IN_PROGRESS, RECOVERY_REQUIRED, FAILED_FINAL or FAILED · 400 · 401/403 · 503 admission control |
 | `GET /api/v1/approvals?status=` | the tenant's approvals | 200 |
-| `POST /api/v1/approvals/{id}/approve`, `/reject` | decide an approval | 200 the resumed order or the rejection · 403 wrong role, own order or already decided · 404 |
+| `POST /api/v1/approvals/{id}/approve`, `/reject` | decide an approval | 200 the resumed order or the rejection · 403 wrong role, own order or already decided · 404 · 410 not decided in time: order again |
 | `GET /api/v1/orders/{id}` | one order | 200 · 404 |
 | `POST /api/v1/orders/{id}/recover` | finish an unfinished order | 200 the order after recovery · 404 |
 | `GET /api/v1/usage` | simulated model calls, tokens and cost | 200 (no caller check in the service, G-8) |

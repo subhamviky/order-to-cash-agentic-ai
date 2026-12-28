@@ -7,7 +7,7 @@ from e2a_base import NFRViolationError
 from fastapi import APIRouter, Depends, Header, HTTPException, Request
 
 from ..models.schemas import Approval, AssistantRequest, AssistantResponse, Order
-from ..services.assistant import Forbidden, NotFound
+from ..services.assistant import Expired, Forbidden, NotFound
 from .identity import Caller, caller
 
 router = APIRouter()
@@ -24,6 +24,8 @@ def _call(fn, *args):
         raise HTTPException(status_code=403, detail=str(e))
     except NotFound as e:
         raise HTTPException(status_code=404, detail=str(e))
+    except Expired as e:
+        raise HTTPException(status_code=410, detail=str(e))
     except NFRViolationError as e:                       # admission control: shed load, retry later
         raise HTTPException(status_code=503, detail=str(e))
     except ValueError as e:
