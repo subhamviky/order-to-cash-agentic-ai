@@ -3,6 +3,13 @@
 Newest first. [Keep a Changelog](https://keepachangelog.com). Released by commit and Cloud Run revision.
 
 ## 29 December 2026
+### Added
+- **The user confirms every order before anything is reserved or charged.** The model reads the order from free text, and a misread quantity below the approval limit was paid unseen. `POST /api/v1/assistant` now answers an order with `AWAITING_CONFIRMATION`, a `confirmation_id` and the customer, product, quantity and price in `to_confirm`. `POST /api/v1/confirmations/{id}/confirm` executes exactly those values, once, and only for the user who asked. A large order then waits for a finance approver as before. See [ADR 0013](docs/engineering/adr/0013-user-confirms-an-order-read-from-text.md).
+  - **Behaviour change for clients:** the first answer has no `order` any more. Send the confirmation.
+  - A confirmation ends after 30 minutes (`confirmation.expires_after_minutes` in `policies/governance.yaml`), and another catalog price needs a new one.
+  - Approvals that are waiting when this is deployed are refused: send those orders again.
+  - API Gateway needs its configuration deployed again for the new route.
+
 ### Changed
 - Pin E2A to v1.28.0 (its adapters stay at 1.17.0, from the same tag), optional managed providers to v0.7.0 and `capability-oriented-dsa` from v0.2.0 to v0.3.2. No service code changed.
 - From E2A v1.28.0: a material tool call whose payload holds a masked value is not sent, and its outcome is `NOT_COMMITTED`.

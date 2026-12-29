@@ -6,6 +6,7 @@ import json
 import pytest
 from fastapi.testclient import TestClient
 
+from conftest import order_over_http
 from o2c_agent_service.main import build_app
 
 ORDER = {"text": "Order 4 units of SKU-300 for customer CUST-GLOBEX"}        # waits for approval
@@ -24,7 +25,7 @@ def client(assistant, monkeypatch):
 
 
 def test_the_caller_is_who_the_gateway_verified(client):
-    placed = client.post("/api/v1/assistant", headers=userinfo("u-sales", "acme", "sales"), json=ORDER)
+    placed = order_over_http(client, userinfo("u-sales", "acme", "sales"), ORDER)
     assert placed.status_code == 200 and placed.json()["status"] == "AWAITING_APPROVAL"
     approval = placed.json()["approval_id"]
     # the approver acts in their approver role; the requester cannot approve their own order
@@ -53,7 +54,7 @@ def test_another_tenant_or_an_unheld_role_is_refused(client):
 
 
 def test_tenants_see_only_their_own_approvals(client):
-    client.post("/api/v1/assistant", headers=userinfo("u-sales", "acme", "sales"), json=ORDER)
+    order_over_http(client, userinfo("u-sales", "acme", "sales"), ORDER)
     assert len(client.get("/api/v1/approvals", headers=userinfo("u-x", "acme", "viewer")).json()) == 1
     assert client.get("/api/v1/approvals", headers=userinfo("u-y", "globex", "viewer")).json() == []
 

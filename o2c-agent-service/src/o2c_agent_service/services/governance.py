@@ -32,6 +32,7 @@ class GovernancePolicy:
         self.approver_role: str = data["approval"]["approver_role"]
         self.four_eyes: bool = bool(data["approval"]["four_eyes"])
         self.approval_ttl_seconds = float(data["approval"]["expires_after_hours"]) * 3600
+        self.confirmation_ttl_seconds = float(data["confirmation"]["expires_after_minutes"]) * 60
         self.injection_patterns: List[str] = data["firewall"]["injection_patterns"]
         self.max_query_chars = int(data["firewall"]["max_query_chars"])
         self.redaction = compile_redactions(data["redaction"])

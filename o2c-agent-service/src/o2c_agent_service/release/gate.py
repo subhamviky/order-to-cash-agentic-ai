@@ -42,8 +42,12 @@ class O2CReleaseGate(ProjectReleaseGate):
     def _run_case(self, case) -> dict:
         """E2A v1.9: one case on a fresh assistant (its own stores), so repeated trials and
         orders never replay each other; the workflow's state with the answer as `response`."""
-        answer, state = build_assistant().handle_traced(case["input"]["query"], "acme", "gate",
-                                                        case.get("role", "viewer"))
+        assistant, role = build_assistant(), case.get("role", "viewer")
+        answer, state = assistant.handle_traced(case["input"]["query"], "acme", "gate", role)
+        if case["input"].get("confirm"):                    # the user confirms the order: one path, both runs
+            asked = state
+            answer, state = assistant.confirm_traced(answer.confirmation_id, "acme", "gate", role)
+            state = {**state, **{k: asked[k] + state[k] for k in ("steps", "trajectory")}}
         return {**state, "response": answer.answer, "status": answer.status}
 
     def _score_case(self, case):

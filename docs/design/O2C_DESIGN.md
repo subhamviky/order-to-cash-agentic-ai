@@ -14,7 +14,7 @@
 | Document type | Design Document (HLD + LLD) |
 | Author | Subham Gupta, Principal Platform Architect |
 | Original design baseline | `subhamviky/order-to-cash-agentic-ai` `main` at `68a9a32`:<ul><li>**o2c-agent-service:** Python 3.12, FastAPI, about 2,070 lines in 38 modules; `policies/`, `knowledge/`, `evals/`; 14 test modules with 68 test functions.</li><li>**Built on:** **E2A v1.9.1** and **e2a-adapters 1.9.1** `[gcp]` (evaluation, Sections 11 and 13: E2A v1.9); `capability-oriented-dsa` v0.2.0.</li><li>**Infrastructure:** `infra/*.tf` (Google Cloud), `infra/api-gateway/openapi.yaml`, `infra/tests/gcp.tftest.hcl`.</li></ul> |
-| Date | 29 December 2026 (E2A v1.28.0, A2C gate v1.21.0); 22 December 2026 (change gate and standing context, Section 13.1); 21 November 2026 (evaluation with E2A v1.9); first issue 16 November 2026 |
+| Date | 29 December 2026 (the user confirms every order; E2A v1.28.0, A2C gate v1.21.0); 22 December 2026 (change gate and standing context, Section 13.1); 21 November 2026 (evaluation with E2A v1.9); first issue 16 November 2026 |
 | Status | Current release context follows. The original baseline and historical results remain tied to their revisions. |
 
 ## Current implementation and release context
@@ -84,9 +84,9 @@ The original spike was a LangGraph state machine on Amazon Bedrock with OpenSear
 | BR-1 Entitlements | `EntitlementStage` (before routing and per specialist) and `O2CValidationService._enforce_entitlement_gate` | 5.6, 8.1 |
 | BR-2 Firewall and redaction | `FirewallStage` (injection patterns, 500 characters), `RedactionStage` on egress, masks from `governance.yaml` | 5.6, 11 |
 | BR-3 Intent | `RouterAgent._evaluate_output` accepts JSON with one of five intents; otherwise UNSUPPORTED | 8.1 |
-| BR-4 Intake | `OrderIntakeAgent` with `OrderRequest` (quantity 1–1,000) and the catalog | 8.1 |
+| BR-4 Intake | `OrderIntakeAgent` with `OrderRequest` (quantity 1–1,000) and the catalog; the user confirms the result (I-9) | 8.1, 9.1 |
 | BR-5 Pricing | `Catalog.price` (Decimal, quantized), never the model | 8.1 |
-| BR-6 Approval and four eyes | `ApprovalStage`, `ApprovalStore` (checkpoints), `O2CWorkflow._authorize_decision` | 9.1 |
+| BR-6 Approval and four eyes | `ApprovalStage`, `ApprovalStore` (checkpoints), `OrderWorkflow._authorize_decision` | 9.1 |
 | BR-7 Order saga | `OrderExecutionAgent._act` and `advance_order`: credit → order RESERVING → reserve → settlement; `apply_settlement_result` releases the stock; resumable from any status | 9.1, 9.2 |
 | BR-8 Exactly one charge | E2A idempotency claim in `BaseWorkflow.execute`; settlement `Idempotency-Key` = order id | 10 |
 | BR-9 Typed outcomes | `HttpJsonTool` maps HTTP to COMMITTED / NOT_COMMITTED / UNKNOWN; `O2CRecovery` | 9.2, 10 |
@@ -101,6 +101,7 @@ The requirements describe v1. Since then:
 - **State is durable and shared.** Orders, stock, approvals and claims moved to Firestore through e2a-adapters, so Cloud Run runs up to three instances instead of one (backlog item 1).
 - **Order events** are committed with each order change (transactional outbox) and published to Pub/Sub by a sweeper that Cloud Scheduler calls (backlog item 1).
 - **Authentication** is identity at ingress: API Gateway verifies the Identity Platform token and the service reads only the verified claims (backlog item 2).
+- **The user confirms every order.** The model reads an order from free text, so nothing is reserved or charged until the user has confirmed the customer, product, quantity and price ([ADR 0013](../engineering/adr/0013-user-confirms-an-order-read-from-text.md)).
 - **Managed providers.** The e2a-managed-providers CI runs this service's suite and a landscape run on every provider profile (backlog item 3, without a deployment change).
 
 Sections 5 to 13 describe this current state; Section 14 records the remaining differences.
@@ -123,7 +124,7 @@ Sections 5 to 13 describe this current state; Section 14 records the remaining d
 
 | ID | Use case | Outcome | Status |
 |---|---|---|---|
-| UC-1 | Place an order in plain language | Priced, credit-checked, stock reserved, paid; or refused or cancelled with the reason | Implemented |
+| UC-1 | Place an order in plain language | Priced and shown to the user; once confirmed: credit-checked, stock reserved, paid; or refused or cancelled with the reason | Implemented |
 | UC-2 | Approve or reject a large order | The paused order resumes and executes, or ends with no effect | Implemented |
 | UC-3 | Ask for an order's payment status | The order from this service and the settlement status from settlement-service | Implemented |
 | UC-4 | Ask which payments need attention | Open reconciliation exceptions with the proposed action | Implemented |
@@ -165,6 +166,7 @@ Sections 5 to 13 describe this current state; Section 14 records the remaining d
 | I-6 | An approval is decided once, by a finance approver who is not the requester. | `ApprovalStore.decide` (CAS on PENDING), `_authorize_decision`; `expires_at` ends the time to decide |
 | I-7 | Every committed order change has exactly one pending event, and no event announces an uncommitted change. | `put_if_version(..., outbox=[event])` in one commit |
 | I-8 | A caller only sees and acts on its own tenant's orders, approvals and tools. | `Caller` from verified claims; stores filter by tenant; MCP adds the caller's tenant |
+| I-9 | Nothing is reserved or charged for an order its user has not confirmed, at the price they saw. | `O2CWorkflow` has no material step; `O2CAssistant.confirm` starts `OrderWorkflow` from the stored values; `OrderExecutionAgent._apply_policy` refuses anything else |
 
 ## 5. High-Level Design
 
@@ -190,16 +192,17 @@ Sections 5 to 13 describe this current state; Section 14 records the remaining d
 
 | Component | Responsibility |
 |---|---|
-| `routers/assistant.py`, `routers/identity.py` | HTTP surface; the `Caller` (tenant, user, role) from verified claims or, locally, headers; error mapping 400/403/404/503 |
-| `O2CAssistant` | Composition root; `handle`, `approve`, `reject`, `recover`, `publish_events` |
-| `O2CWorkflow` | Steps route → intake → act; the order's key, fingerprint and who may decide |
+| `routers/assistant.py`, `routers/identity.py` | HTTP surface; the `Caller` (tenant, user, role) from verified claims or, locally, headers; error mapping 400/403/404/409/410/503 |
+| `O2CAssistant` | Composition root; `handle`, `confirm`, `approve`, `reject`, `recover`, `publish_events` |
+| `O2CWorkflow` | Steps route → intake, or route → act for a question; changes nothing |
+| `OrderWorkflow` | One material step, the confirmed order; its key, fingerprint and who may decide |
 | `RouterAgent`, `OrderIntakeAgent` | Intent; extraction of `{customer_id, sku, quantity}` (a proposal) |
 | `OrderExecutionAgent` | The deterministic order saga |
 | `FinanceAgent` | Order and exception facts from the systems of record, phrased and checked |
 | `KnowledgeAgent`, `PolicyRAGPipeline`, `PolicyIndex` | Hybrid retrieval, grounded and cited answer |
 | `O2CGovernance`, `EntitlementStage`, `O2CValidationService` | Stages, tool allow-list, schema and entitlement checks |
 | `HttpJsonTool`, `LocalTool`, `O2CMCPServer` | Governed tools; the read-only tools over MCP |
-| `OrderStore`, `InventoryStore`, `ApprovalStore`, `PagedIndex` | State on an E2A transactional store, with the outbox |
+| `OrderStore`, `InventoryStore`, `ConfirmationStore`, `ApprovalStore`, `PagedIndex` | State on an E2A transactional store, with the outbox |
 | `O2CRecovery` | Unfinished orders (RESERVING, PENDING_PAYMENT, PAYMENT_UNKNOWN), finished with the same keys |
 | `BrokerOutboxSweeper` (E2A) | Publishes pending order events under a lease |
 | `O2CReleaseGate` | AI-DLC release gate: RAG golden set, red-team probes, and since E2A v1.9 trajectory cases scored by `e2a.evals` (`_run_case` runs the assistant and returns the workflow's state) |
@@ -216,7 +219,7 @@ Sections 5 to 13 describe this current state; Section 14 records the remaining d
 | `events.tf` | `pubsub.publisher` on the events topic; scheduler service account with `run.invoker`; Cloud Scheduler job every minute calling `/internal/events/publish` with an OIDC token, no retry (the next run picks up what is pending) |
 | `recovery.tf` | A second Cloud Scheduler job, every five minutes (`recovery_schedule`), calling `/internal/orders/recover` with the scheduler's OIDC token; `O2C_RECOVERY_AFTER_SECONDS` (600) |
 | `identity.tf` | `E2A_IDENTITY_SOURCE=gcp_api_gateway` (default) and the trusted issuers as environment |
-| `api-gateway/openapi.yaml` | API Gateway config (Swagger 2.0): `x-google-backend` to the Cloud Run URL, Firebase / Identity Platform security definition; routes for assistant, approvals, orders, recover, `/mcp`, `/health`. Deployed with `gcloud`; its service account is one of the `invoker_members`. |
+| `api-gateway/openapi.yaml` | API Gateway config (Swagger 2.0): `x-google-backend` to the Cloud Run URL, Firebase / Identity Platform security definition; routes for assistant, confirmations, approvals, orders, recover, `/mcp`, `/health`. Deployed with `gcloud`; its service account is one of the `invoker_members`. |
 
 ### 5.5 Integration and contracts
 
@@ -283,6 +286,8 @@ All state is on two E2A ports chosen by `O2C_STATE_BACKEND`: a `BaseTransactiona
 |---|---|---|
 | Order | `order:<order_id>` | `Order`: tenant, customer, sku, quantity, amount, currency, status, requester, approver, idempotency key, settlement id and status, reason. `create` is insert-once; `update` is a compare-and-set that fails on a concurrent change. |
 | Stock | `stock:<sku>` | `{available, applied}`. `applied` holds the keys (`ORD-…:reserve`, `ORD-…:release`) of changes made for orders not yet final, written in the same compare-and-set as the change; dropped when the order is final. Created if absent at start-up, so a restart never resets reserved stock. |
+| Confirmation | `confirmation:<id>` | `Confirmation`: tenant, requester, order request, amount, key, status (PENDING or CONFIRMED), end. Only the status changes. |
+| Latest confirmation | `confirmation-key:<sha256>` | One per tenant and idempotency key: the id of its latest confirmation (compare-and-set) |
 | Approval | `approval:<checkpoint_id>` | `{approval, checkpoint}`: the `Approval` (requester, order request, amount, key, status, decider, end of the time to decide, dehydrated state) and E2A's checkpoint |
 | Approval index | `approvals:<tenant>:head`, `…:page:<n>` | `PagedIndex`: pages of 500 ids, compare-and-set appends; keeps every document below Firestore's size limit |
 | Idempotency claim | E2A layout | One per tenant and key: fingerprint, state (IN_PROGRESS, SUCCEEDED, UNKNOWN …), owner, expiry, replayable result |
@@ -308,7 +313,7 @@ All state is on two E2A ports chosen by `O2C_STATE_BACKEND`: a `BaseTransactiona
 | `rag` | `policy_rag` (177) |
 | `routers` | `assistant` (83), `identity` (54) |
 | `release` | `gate` (70), `fakes` (80) |
-| `models` | `schemas`: `AssistantRequest`, `OrderRequest`, `Order`, `Approval`, `AssistantResponse` |
+| `models` | `schemas`: `AssistantRequest`, `OrderRequest`, `Confirmation`, `OrderToConfirm`, `Order`, `Approval`, `AssistantResponse` |
 | root | `main.py`: `build_app`, the `app` with the simulated model and the downstream URLs |
 
 ### 7.2 Class model
@@ -324,7 +329,7 @@ All state is on two E2A ports chosen by `O2C_STATE_BACKEND`: a `BaseTransactiona
 | `O2CWorkflow` (`BaseWorkflow`) | `_build_workflow`, `_generate_idempotency_key`, `_requires_idempotency_claim`, `_request_fingerprint`, `_authorize_decision`, `_handle_error` | <ul><li>Steps: `route` (stops on UNSUPPORTED); `intake` only for PLACE_ORDER (stops when incomplete); `act` routed by intent, material.</li><li>A claim only for PLACE_ORDER. Fingerprint = tenant, user and order request.</li><li>Decisions: role `finance-approver` and, with `four_eyes`, not the requester; otherwise `ResumeRefused` code `DECIDER_REFUSED`.</li></ul> |
 | `RouterAgent` (`BaseAgent`) | `_build_messages`, `_apply_policy`, `_evaluate_output`, `_fallback`, `_handle_error` | JSON `{"intent"}` with one of PLACE_ORDER, ORDER_STATUS, PAYMENT_EXCEPTIONS, POLICY_QUESTION, UNSUPPORTED scores 1.0; anything else 0.0; fallback and errors → UNSUPPORTED |
 | `OrderIntakeAgent` | `_build_messages`, `_evaluate_output`, `_fallback`, `_handle_error` | Accepted only when it parses, validates as `OrderRequest` and names a known customer and SKU; otherwise `missing` is set and nothing happens |
-| `OrderExecutionAgent` | `_prepare`, `_build_messages` (None), `_act` | `_prepare` prices from the catalog. `_act`: credit limit (REFUSED, NOT_COMMITTED) → create the order RESERVING (no event) → `advance_order`. `advance_order` continues from the order's status: RESERVING → `reserve_stock` (`ORD-…:reserve`) → PENDING_PAYMENT (`order.placed`) or REFUSED; PENDING_PAYMENT or PAYMENT_UNKNOWN → `submit_settlement` (key = order id) → `apply_settlement_result`; final → forget the stock keys. Returns the typed outcomes; E2A confirms UNKNOWN > NOT_COMMITTED > COMMITTED. |
+| `OrderExecutionAgent` | `_prepare`, `_apply_policy`, `_build_messages` (None), `_act` | `_prepare` prices from the catalog. `_apply_policy` refuses an order without a confirmed amount (NOT_CONFIRMED) or with another price (PRICE_CHANGED); an order already recorded keeps its price. `_act`: credit limit (REFUSED, NOT_COMMITTED) → create the order RESERVING (no event) → `advance_order`. `advance_order` continues from the order's status: RESERVING → `reserve_stock` (`ORD-…:reserve`) → PENDING_PAYMENT (`order.placed`) or REFUSED; PENDING_PAYMENT or PAYMENT_UNKNOWN → `submit_settlement` (key = order id) → `apply_settlement_result`; final → forget the stock keys. Returns the typed outcomes; E2A confirms UNKNOWN > NOT_COMMITTED > COMMITTED. |
 | `FinanceAgent` | `_apply_policy`, `_prepare(io_read)`, `_build_messages`, `_evaluate_output`, `_fallback` | Facts read before the model (`get_order`, `get_settlement`, `open_exceptions`). Any `ORD-…`, UUID, amount or upper-case status in the answer that is not in the facts → 0.0; the fallback is the facts. |
 | `KnowledgeAgent` | `_prepare`, `_build_messages`, `_evaluate_output`, `_fallback` | Retrieves three chunks; score = `evaluate_answer()`; citations = cited ids that were retrieved; fallback declines |
 | `O2CGovernance` (`BaseGovernanceFramework`) | `stages`, `tool_policy` | Stages in order: Capacity, TokenBudget, Firewall, Entitlement, Sandbox, Approval (amount > threshold), Redaction. Rebuilt from the policy on every request. |
@@ -341,6 +346,7 @@ All state is on two E2A ports chosen by `O2C_STATE_BACKEND`: a `BaseTransactiona
 | `O2CMCPServer` (`BaseMCPServer`) | Registers `check_stock` and `get_order` with `wrap_api_as_tool`; `_call_tool` overwrites the tenant with the caller's |
 | `OrderStore` | `create` (insert-once), `update` (CAS, raises on conflict), `get` (tenant-filtered); events in the same commit when the store has an outbox |
 | `InventoryStore` | `available`, `applied`; `reserve(sku, qty, key)` and `release(sku, qty, key)` as compare-and-set loops, a keyed change made at most once; `forget(sku, *keys)` |
+| `ConfirmationStore` | `current` (the latest confirmation of a key), `save` (a new one, compare-and-set on the key), `get` (tenant-checked), `confirm` (PENDING → CONFIRMED) |
 | `ApprovalStore` (`BaseCheckpointStore`) | `save` (insert-once, then index), `load` (tenant-checked, with status), `decide` (PENDING → APPROVED, REJECTED or EXPIRED, one CAS), `get`, `list` (both show an overdue approval as EXPIRED) |
 | `PagedIndex` | `append` (CAS; a full page opens the next), iteration without duplicates |
 | `O2CRecovery` (`BaseReconciliationService`) | `_fetch_dlq_entries`: the order if RESERVING, PENDING_PAYMENT or PAYMENT_UNKNOWN. The inherited `reconcile()` takes over its claim only when the request is finished or its lease expired. `_confirm_physical_outcome`: `advance_order` with the same keys, then the outcome of the order's status, and the replayable result. `_replay_dlq_entry`: true (CANCELLED or REFUSED is final). |
@@ -352,7 +358,8 @@ All state is on two E2A ports chosen by `O2C_STATE_BACKEND`: a `BaseTransactiona
 
 | Method and path | Responses |
 |---|---|
-| `POST /api/v1/assistant` `{text}`, optional `Idempotency-Key` | `200` `AssistantResponse` with `status` COMPLETED, AWAITING_APPROVAL, NEEDS_CLARIFICATION, REFUSED, REPLAYED, CONFLICT, IN_PROGRESS, RECOVERY_REQUIRED, FAILED_FINAL or FAILED · `400` · `401`/`403` · `503` (admission control) |
+| `POST /api/v1/assistant` `{text}`, optional `Idempotency-Key` | `200` `AssistantResponse` with `status` COMPLETED, AWAITING_CONFIRMATION, AWAITING_APPROVAL, NEEDS_CLARIFICATION, REFUSED, REPLAYED, CONFLICT, IN_PROGRESS, RECOVERY_REQUIRED, FAILED_FINAL or FAILED · `400` · `401`/`403` · `503` (admission control) |
+| `POST /api/v1/confirmations/{id}/confirm` | `200` the order, or AWAITING_APPROVAL for a large one · `403` another user or role · `404` · `409` the price changed · `410` not confirmed in time |
 | `GET /api/v1/approvals?status=` | The tenant's approvals |
 | `POST /api/v1/approvals/{id}/approve` · `/reject` | `200` the resumed order or the rejection · `403` wrong role, own order or already decided · `404` · `410` not decided in time |
 | `GET /api/v1/orders/{id}` | `200` · `404` |
@@ -365,11 +372,13 @@ All state is on two E2A ports chosen by `O2C_STATE_BACKEND`: a `BaseTransactiona
 
 ## 9. Dynamic Behaviour
 
-### 9.1 Placing an order, with approval
+### 9.1 Placing an order: confirmation, then approval
 
 ![Figure 6 — Placing a large order](images/05_seq_place_order.png)
 
-A small order runs the same path without the pause: `ApprovalStage` passes and `_act` runs in the first request. A rejection decides the checkpoint REJECTED and ends: nothing was reserved or charged. An approval that nobody decides within `approval.expires_after_hours` (24) becomes EXPIRED. There is no timer: E2A checks the time when someone decides it or sends the order again. A late decision gets `410`, and the same order sent again opens a new approval.
+The first request changes nothing. The model reads the order, the catalog prices it, and the answer shows the customer, product, quantity and price in `to_confirm`. The user who asked confirms it with the `confirmation_id` within `confirmation.expires_after_minutes` (30). `OrderWorkflow` then runs the stored values; no model reads anything after that. The same request sent again shows the same confirmation. Another price, or a confirmation that has ended, needs a new one with a new id, so an id always means what the user saw.
+
+A small order runs the same path without the pause for approval: `ApprovalStage` passes and `_act` runs in the confirmation request. A rejection decides the checkpoint REJECTED and ends: nothing was reserved or charged. An approval that nobody decides within `approval.expires_after_hours` (24) becomes EXPIRED. There is no timer: E2A checks the time when someone decides it or sends the order again. A late decision gets `410`, and the same order, sent and confirmed again, opens a new approval.
 
 ### 9.2 Recovering an unfinished order
 
@@ -385,14 +394,18 @@ A small order runs the same path without the pause: `ApprovalStage` passes and `
 
 ### 9.5 States
 
-![Figure 10 — Order and approval states](images/09_states.png)
+![Figure 10 — Confirmation, order and approval states](images/09_states.png)
 
 ## 10. Consistency, Concurrency and Failures
 
 | Situation | Behaviour |
 |---|---|
-| The same order sent twice (same key, same content) | The second request finds the completed claim: REPLAYED with the stored result, no tool call |
-| One key, two different orders | Fingerprint mismatch: CONFLICT |
+| The same order sent twice before the confirmation | The same confirmation again; nothing runs |
+| The model misreads the customer, product or quantity | The user sees the values before anything moves, and does not confirm |
+| The confirmation is sent twice, or on two instances at once | One order: both run under the order's claim, so the second gets REPLAYED or IN_PROGRESS |
+| The price changes after the confirmation was shown, or while an approval waits | `409`, or a refusal with PRICE_CHANGED; nothing moves, and the order can be sent again |
+| The same order sent again after it was placed (same key, same content) | The second request finds the completed claim: REPLAYED with the stored result, no tool call |
+| One key, two different orders or users | CONFLICT |
 | Two instances take the same order at once | One wins the claim; the other gets IN_PROGRESS |
 | Two orders race for the last stock | `reserve` is a CAS loop; the loser re-reads and is refused if insufficient |
 | Two approvers decide at once | `decide` is a CAS on PENDING; the second gets `403` |
@@ -416,9 +429,9 @@ A small order runs the same path without the pause: `ApprovalStage` passes and `
 | Idempotency, one charge | E2A claim; order id as settlement key; recovery with the same key | `test_orders.py` (AC-3, AC-4, AC-8) |
 | Consistency | CAS stores; compensation; outbox in the same commit | `test_orders.py`, `test_shared_state.py`, `test_order_events.py` |
 | Scale-out | Firestore state shared by up to three instances; paged index; sweeper lease | CI runs the suite again on the Firestore and Pub/Sub emulators with several instances on one database |
-| Human oversight | Approval stage, checkpoint, four eyes | AC-7 |
+| Human oversight | The user confirms every order; approval stage, checkpoint, four eyes | `test_order_confirmation.py`; AC-7 |
 | AI safety | Firewall, redaction on ingress and egress, entitlement, tool allow-list | `test_governance.py`; red-team probes in the release gate |
-| AI quality | Router, intake, finance and groundedness checks; RAG golden set (10 cases) and four trajectory cases must score 1.0: an order reserves stock before it submits the settlement and makes at most two tool calls; a policy question and a status question call no material tool; a large order waits for approval before any tool. With `O2C_EVAL_RECORDS`, sampled settled runs are recorded (E2A's recording online evaluator, redacted) | `test_finance_and_knowledge.py`, `test_api_and_release_gate.py`; release gate; landscape demo |
+| AI quality | Router, intake, finance and groundedness checks; RAG golden set (10 cases) and five trajectory cases must score 1.0: an order calls no tool before its user confirms it; a confirmed order reserves stock before it submits the settlement and makes at most two tool calls; a policy question and a status question call no material tool; a large order waits for approval before any tool. With `O2C_EVAL_RECORDS`, sampled settled runs are recorded (E2A's recording online evaluator, redacted) | `test_finance_and_knowledge.py`, `test_api_and_release_gate.py`; release gate; landscape demo |
 | Capacity | `InflightLimiter(20)`, token budget 4,000 per request | `test_governance.py` |
 | Cost | Usage per model call | `/api/v1/usage` |
 | Security | Identity at ingress, invokers only from a list, IAM scoped to one database and one topic | `test_identity_at_ingress.py`; `terraform test` |
@@ -439,7 +452,7 @@ A small order runs the same path without the pause: `ApprovalStage` passes and `
 | `E2A_WORKLOAD_IDENTITY=gcp`, `E2A_WORKLOAD_ENTRA_TENANT`, `E2A_WORKLOAD_ENTRA_CLIENT_ID`, `E2A_WORKLOAD_TOKEN_SCOPES` | unset (no token) | This service's own token on calls to settlement and reconciliation (`workload.tf`, SI-01) |
 | `E2A_IDENTITY_CLAIM_MAP`, `E2A_IDENTITY_TRUSTED_ISSUERS` | Identity Platform preset; any issuer | Claim mapping |
 | `ENVIRONMENT` | — | Label |
-| `policies/governance.yaml` | in the repository | Entitlements, tools, approval threshold 5000.00, approver role, four eyes, time to decide, firewall, masks, capacity |
+| `policies/governance.yaml` | in the repository | Entitlements, tools, time to confirm, approval threshold 5000.00, approver role, four eyes, time to decide, firewall, masks, capacity |
 | `policies/catalog.yaml` | in the repository | Tenant, customers, products, accounts |
 | Workflow config (`O2CAssistant`) | `min_confidence` 0.85, `max_latency` 15 s, `timeout` 5 s, `retries` 2 | Agent and tool behaviour |
 | Terraform variables | `max_instance_count` 3, `events_publish_schedule` every minute, `invoker_members` [], `identity_source` `gcp_api_gateway` | Deployment |
@@ -448,9 +461,9 @@ A small order runs the same path without the pause: `ApprovalStage` passes and `
 
 | Evidence | What it proves |
 |---|---|
-| Tests (14 modules, 68 test functions; downstream services as in-process fakes) | AC-1 to AC-14: routing, intake, saga, replay and conflict, credit and stock, compensation, approval and four eyes, unknown outcomes and recovery, finance and knowledge answers, governance, HTTP and MCP. Identity at ingress, order events, paged index, shared state. |
+| Tests (in `tests/`; downstream services as in-process fakes) | AC-1 to AC-14: routing, intake, saga, replay and conflict, credit and stock, compensation, approval and four eyes, unknown outcomes and recovery, finance and knowledge answers, governance, HTTP and MCP. Identity at ingress, order events, paged index, shared state. |
 | CI `o2c-ci` tests, second run | The same suite with state in Firestore and events to Pub/Sub (emulators), several instances on one database |
-| CI release gate (`O2CReleaseGate`, seven stages) | Secret scan, tests, strict conformance, compile, RAG golden set (10 cases) and four trajectory cases, red-team (injections, PII, entitlements, and two injections that must call no material tool), rollout record. The evidence is labelled `wiring` on the simulated profile |
+| CI release gate (`O2CReleaseGate`, seven stages) | Secret scan, tests, strict conformance, compile, RAG golden set (10 cases) and five trajectory cases, red-team (injections, PII, entitlements, and two injections that must call no material tool), rollout record. The evidence is labelled `wiring` on the simulated profile |
 | CI `terraform` | `fmt`, `validate`, `terraform test` with a mock provider (`gcp.tftest.hcl`) |
 | CI `image` | The image builds, starts and answers a policy question |
 | `landscape-demo` workflow | 15 steps against the real settlement-service and reconciliation-service (`DEMO PASSED`); every settled run recorded for online evaluation, and `python -m e2a.evals promote` turns the low-scoring, fallback and refused runs into redacted candidate cases (`NEEDS_REVIEW`, never added to the sets automatically); both kept as a workflow artifact |

@@ -2,7 +2,7 @@
 
   o2c-agent-service (this repo)  ->  settlement-service (Java)   money moves, events
                                  ->  reconciliation-service      bank lines matched
-A sales user orders in plain language; a large order waits for a finance approver;
+A sales user orders in plain language and confirms what was read; a large order waits for a finance approver;
 reconciliation reads the settlement feed and matches the bank statement; the O2C
 assistant then reports what needs attention, the order status and the policy.
 Every step is asserted. Run by the landscape-demo workflow (services already started):
@@ -41,6 +41,16 @@ def ask(text: str, headers: dict) -> dict:
     return r.json()
 
 
+def order(text: str) -> dict:
+    """Ask for an order and confirm what the assistant read: nothing is reserved or charged before."""
+    asked = ask(text, SALES)
+    if asked["status"] != "AWAITING_CONFIRMATION" or asked["order"]:
+        step(f"Confirmation asked for: {text}", False, asked["answer"])
+    r = httpx.post(f"{O2C}/api/v1/confirmations/{asked['confirmation_id']}/confirm", headers=SALES, timeout=30)
+    r.raise_for_status()
+    return r.json()
+
+
 def finish(code: int) -> None:
     summary = os.getenv("GITHUB_STEP_SUMMARY")
     if summary:
@@ -53,12 +63,12 @@ def finish(code: int) -> None:
 
 
 def main() -> None:
-    a = ask("Order 3 units of SKU-100 for customer CUST-ACME", SALES)
+    a = order("Order 3 units of SKU-100 for customer CUST-ACME")
     step("1 Sales orders 3 printers", a["order"]["status"] == "PAID", a["answer"])
-    b = ask("Order 2 units of SKU-200 for customer CUST-ACME", SALES)
+    b = order("Order 2 units of SKU-200 for customer CUST-ACME")
     step("2 Sales orders 2 scanners", b["order"]["status"] == "PAID", b["answer"])
 
-    big = ask("Order 4 units of SKU-300 for customer CUST-GLOBEX", SALES)
+    big = order("Order 4 units of SKU-300 for customer CUST-GLOBEX")
     step("3 A 5,800 EUR order waits for approval", big["status"] == "AWAITING_APPROVAL", big["answer"])
     own = httpx.post(f"{O2C}/api/v1/approvals/{big['approval_id']}/approve",
                      headers={**SALES, "X-User-Role": "finance-approver"})
@@ -66,7 +76,7 @@ def main() -> None:
     c = httpx.post(f"{O2C}/api/v1/approvals/{big['approval_id']}/approve", headers=APPROVER, timeout=30).json()
     step("5 A finance approver approves; it is paid", c["order"]["status"] == "PAID", c["answer"])
 
-    held = ask("Order 1 units of SKU-100 for customer CUST-HOLD", SALES)
+    held = order("Order 1 units of SKU-100 for customer CUST-HOLD")
     step("6 A blocked customer's order is cancelled by settlement-service",
          held["order"]["status"] == "CANCELLED", held["answer"])
 

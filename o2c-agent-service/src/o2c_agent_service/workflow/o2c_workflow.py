@@ -1,14 +1,15 @@
-"""E2A BaseWorkflow (v1.2): one execute() per request, declared as steps (E2A design note 05).
+"""Two E2A BaseWorkflows (v1.2, design note 05): the model reads a request in one, money moves only in the other.
 
-    route   RouterAgent                                   stops when the intent is UNSUPPORTED
-    intake  OrderIntakeAgent   only for PLACE_ORDER       stops when the order is incomplete
-    act     by intent: OrderExecutionAgent | FinanceAgent | KnowledgeAgent      (material)
+    O2CWorkflow     route   RouterAgent                       stops when the intent is UNSUPPORTED
+                    intake  OrderIntakeAgent                  only for PLACE_ORDER, and always the last step:
+                                                              the order is a proposal its user has to confirm
+                    act     by intent: FinanceAgent | KnowledgeAgent     (reads only)
 
-The base runs all steps under one context, deadline, log and ONE idempotency claim, taken
-before the material step, and only for PLACE_ORDER. A step paused for approval is stored
-as a checkpoint (the ApprovalStore); resume() continues at that step once a finance
-approver decides, under the same idempotency key. This class supplies the steps and the
-domain hooks: the order's key and fingerprint, and who may decide.
+    OrderWorkflow   act     OrderExecutionAgent   (material)  the confirmed order; no model step
+
+O2CWorkflow changes nothing, so it takes no idempotency claim. OrderWorkflow starts from the values the user
+confirmed (services/assistant.py) and runs under ONE claim. Paused for approval, it is stored as a checkpoint (the
+ApprovalStore); resume() continues at that step once a finance approver decides, under the same idempotency key.
 """
 import hashlib
 import json
@@ -19,34 +20,51 @@ from e2a import BaseWorkflow, ResumeRefused, Route, Step, Steps
 from ..services.governance import GovernancePolicy
 
 
+def order_fingerprint(state) -> str:
+    """The business content of an order: who asks, for which customer, what and how many."""
+    content = json.dumps({"tenant": state.get("tenant_id"), "user": state.get("user_id"),
+                          "order": state.get("order_request")}, sort_keys=True)
+    return hashlib.sha256(content.encode()).hexdigest()
+
+
+def order_key(state) -> str:
+    """Without a client Idempotency-Key, the same order by the same user is one order."""
+    return "o2c-" + order_fingerprint(state)[:32]
+
+
 class O2CWorkflow(BaseWorkflow):
-    def __init__(self, policy: GovernancePolicy, router, intake, specialists: dict) -> None:
-        self.policy, self.router, self.intake, self.specialists = policy, router, intake, specialists
+    def __init__(self, router, intake, readers: dict) -> None:
+        self.router, self.intake, self.readers = router, intake, readers
 
     def _build_workflow(self, ctx):
         return Steps(
             Step("route", self.router, stop_if=lambda s: s.get("intent") == "UNSUPPORTED"),
-            Step("intake", self.intake, when=lambda s: s.get("intent") == "PLACE_ORDER",
-                 stop_if=lambda s: not s.get("order_request")),
-            Route("act", by="intent", agents=self.specialists, material=True),
+            Step("intake", self.intake, when=lambda s: s.get("intent") == "PLACE_ORDER", stop_if=lambda s: True),
+            Route("act", by="intent", agents=self.readers),
         )
 
-    def _order_content(self, state) -> str:
-        return json.dumps({"tenant": state.get("tenant_id"), "user": state.get("user_id"),
-                           "order": state.get("order_request")}, sort_keys=True)
-
     def _generate_idempotency_key(self, state, ctx) -> str:
-        """Without a client Idempotency-Key, the same order by the same user is one order."""
-        basis = self._order_content(state) if state.get("intent") == "PLACE_ORDER" else \
-            json.dumps([ctx.tenant_id, ctx.correlation_id])
-        return "o2c-" + hashlib.sha256(basis.encode()).hexdigest()[:32]
+        return "o2c-" + hashlib.sha256(json.dumps([ctx.tenant_id, ctx.correlation_id]).encode()).hexdigest()[:32]
 
     def _requires_idempotency_claim(self, state, ctx) -> bool:
-        return state.get("intent") == "PLACE_ORDER"
+        return False
+
+    def _handle_error(self, error, state, ctx):
+        _failed("O2CWorkflow", error, state)
+
+
+class OrderWorkflow(BaseWorkflow):
+    def __init__(self, policy: GovernancePolicy, execution) -> None:
+        self.policy, self.execution = policy, execution
+
+    def _build_workflow(self, ctx):
+        return Steps(Step("act", self.execution, material=True))
+
+    def _generate_idempotency_key(self, state, ctx) -> str:
+        return order_key(state)
 
     def _request_fingerprint(self, state, ctx) -> str:
-        """The business content only."""
-        return hashlib.sha256(self._order_content(state).encode()).hexdigest()
+        return order_fingerprint(state)
 
     def _authorize_decision(self, checkpoint, decision, ctx) -> bool:
         """Only a finance approver decides, and never on their own order (four eyes)."""
@@ -59,6 +77,10 @@ class O2CWorkflow(BaseWorkflow):
         return True
 
     def _handle_error(self, error, state, ctx):
-        logging.error(f"[O2CWorkflow] {error}")
-        state["status"] = "FAILED"
-        state.setdefault("errors", []).append(str(error))
+        _failed("OrderWorkflow", error, state)
+
+
+def _failed(name: str, error, state) -> None:
+    logging.error(f"[{name}] {error}")
+    state["status"] = "FAILED"
+    state.setdefault("errors", []).append(str(error))

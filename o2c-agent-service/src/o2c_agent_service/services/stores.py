@@ -5,14 +5,15 @@ it): the in-memory reference adapter for tests and one instance, or e2a-adapters
 adapter, durable and shared, so that several Cloud Run instances serve the same orders, stock
 and approvals (design note D-03).
 """
+import hashlib
 import time
 from decimal import Decimal
-from typing import Dict, List, Optional
+from typing import Dict, List, Optional, Tuple
 
 from e2a import BaseCheckpointStore, BaseTransactionalStore
 from e2a_inmemory_adapters import InMemoryTransactionalStore
 
-from ..models.schemas import Approval, Order, OrderRequest
+from ..models.schemas import Approval, Confirmation, Order, OrderRequest
 from .events import DEFAULT_TOPIC, order_event
 from .paged_index import PagedIndex
 
@@ -162,6 +163,43 @@ class InventoryStore:
             row = {"available": value["available"] + delta, **({"applied": applied} if applied else {})}
             if self._db.put_if_version(f"stock:{sku}", row, version).committed:
                 return True
+
+
+class ConfirmationStore:
+    """The orders that wait for the user who asked for them. A confirmation never changes what it asks: another
+    price or a later request gets a new id, so an id the user holds always means the values the user saw.
+    Each idempotency key points to its latest confirmation (compare-and-set)."""
+
+    def __init__(self, db: Optional[BaseTransactionalStore] = None) -> None:
+        self._db = db or InMemoryTransactionalStore()
+
+    @staticmethod
+    def _pointer(tenant_id: str, key: str) -> str:
+        return f"confirmation-key:{hashlib.sha256(f'{tenant_id}/{key}'.encode()).hexdigest()}"
+
+    def current(self, tenant_id: str, key: str) -> Tuple[Optional[Confirmation], object]:
+        """The latest confirmation of this key, and the version of the pointer (for save)."""
+        row, version = self._db.get_versioned(self._pointer(tenant_id, key)) or (None, None)
+        return (self.get(tenant_id, row["confirmation_id"]) if row else None), version
+
+    def save(self, confirmation: Confirmation, version: object) -> bool:
+        """Store a new confirmation as the latest one of its key; False when another request was faster."""
+        c = confirmation
+        self._db.put_if_version(f"confirmation:{c.confirmation_id}", c.model_dump(mode="json"), None)
+        return self._db.put_if_version(self._pointer(c.tenant_id, c.idempotency_key),
+                                       {"confirmation_id": c.confirmation_id}, version).committed
+
+    def get(self, tenant_id: str, confirmation_id: str) -> Optional[Confirmation]:
+        raw = self._db.get(f"confirmation:{confirmation_id}")
+        confirmation = Confirmation.model_validate(raw) if raw else None
+        return confirmation if confirmation and confirmation.tenant_id == tenant_id else None
+
+    def confirm(self, confirmation: Confirmation) -> None:
+        """PENDING -> CONFIRMED, the only change. Two calls at once both end here; the order's claim lets one run."""
+        name = f"confirmation:{confirmation.confirmation_id}"
+        raw, version = self._db.get_versioned(name)
+        if raw["status"] == "PENDING":
+            self._db.put_if_version(name, dict(raw, status="CONFIRMED"), version)
 
 
 class ApprovalStore(BaseCheckpointStore):

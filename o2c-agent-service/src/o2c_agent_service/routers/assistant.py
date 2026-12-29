@@ -7,7 +7,7 @@ from e2a_base import NFRViolationError
 from fastapi import APIRouter, Depends, Header, HTTPException, Request
 
 from ..models.schemas import Approval, AssistantRequest, AssistantResponse, Order
-from ..services.assistant import Expired, Forbidden, NotFound
+from ..services.assistant import Expired, Forbidden, NotFound, PriceChanged
 from .identity import Caller, caller
 
 router = APIRouter()
@@ -26,6 +26,8 @@ def _call(fn, *args):
         raise HTTPException(status_code=404, detail=str(e))
     except Expired as e:
         raise HTTPException(status_code=410, detail=str(e))
+    except PriceChanged as e:
+        raise HTTPException(status_code=409, detail=str(e))
     except NFRViolationError as e:                       # admission control: shed load, retry later
         raise HTTPException(status_code=503, detail=str(e))
     except ValueError as e:
@@ -36,6 +38,12 @@ def _call(fn, *args):
 def ask(body: AssistantRequest, request: Request, who: Caller = Depends(caller),
         idempotency_key: Optional[str] = Header(None)) -> AssistantResponse:
     return _call(_assistant(request).handle, body.text, who.tenant_id, who.user_id, who.role, idempotency_key,
+                 request.state.correlation_id)
+
+
+@router.post("/api/v1/confirmations/{confirmation_id}/confirm", response_model=AssistantResponse)
+def confirm(confirmation_id: str, request: Request, who: Caller = Depends(caller)) -> AssistantResponse:
+    return _call(_assistant(request).confirm, confirmation_id, who.tenant_id, who.user_id, who.role,
                  request.state.correlation_id)
 
 

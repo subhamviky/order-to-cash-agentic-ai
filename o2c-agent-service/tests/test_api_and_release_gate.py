@@ -4,6 +4,7 @@ import time
 
 from fastapi.testclient import TestClient
 
+from conftest import order_over_http
 from o2c_agent_service.main import build_app
 from o2c_agent_service.release.gate import O2CReleaseGate
 
@@ -12,11 +13,9 @@ H = {"X-Tenant-Id": "acme", "X-User-Id": "u-sales", "X-User-Role": "sales"}
 
 def test_order_and_approval_over_http(assistant):
     client = TestClient(build_app(assistant))
-    paid = client.post("/api/v1/assistant", headers=H,
-                       json={"text": "Order 3 units of SKU-100 for customer CUST-ACME"}).json()
+    paid = order_over_http(client, H, {"text": "Order 3 units of SKU-100 for customer CUST-ACME"}).json()
     assert client.get(f"/api/v1/orders/{paid['order']['order_id']}", headers=H).json()["status"] == "PAID"
-    waiting = client.post("/api/v1/assistant", headers=H,
-                          json={"text": "Order 4 units of SKU-300 for customer CUST-GLOBEX"}).json()
+    waiting = order_over_http(client, H, {"text": "Order 4 units of SKU-300 for customer CUST-GLOBEX"}).json()
     assert [a["approval_id"] for a in client.get("/api/v1/approvals?status=PENDING", headers=H).json()] \
         == [waiting["approval_id"]]
     own = client.post(f"/api/v1/approvals/{waiting['approval_id']}/approve",
@@ -56,13 +55,15 @@ def test_release_gate_passes_every_stage():
 def test_trajectory_cases_check_the_path_a_request_took():
     """E2A v1.9: the gate scores `expect` cases on the workflow's state (steps, tools, order)."""
     gate = O2CReleaseGate(run_tests=False)
-    order = {"id": "o", "role": "sales", "input": {"query": "Order 2 units of SKU-100 for customer CUST-ACME"},
+    order = {"id": "o", "role": "sales", "input": {"query": "Order 2 units of SKU-100 for customer CUST-ACME", "confirm": True},
              "expect": {"trajectory": {"steps_required": ["route", "intake", "act"],
                                        "tools_order": ["reserve_stock", "submit_settlement"]}}}
     assert gate._score_case(order).passed
     wrong = dict(order, expect={"trajectory": {"tools_order": ["submit_settlement", "reserve_stock"]}})
     outcome = gate._score_case(wrong)
     assert not outcome.passed and "order" in outcome.reason                 # money before stock would fail
+    unconfirmed = dict(order, input={"query": order["input"]["query"]})
+    assert not gate._score_case(unconfirmed).passed                         # without the confirmation nothing runs
     question = {"id": "q", "role": "viewer", "input": {"query": "What are our standard payment terms?"},
                 "expect": {"trajectory": {"tools_required": ["reserve_stock"]}}}
     assert not gate._score_case(question).passed                            # a question reserves nothing
@@ -130,7 +131,7 @@ def test_an_approval_nobody_decides_in_time_expires(assistant, monkeypatch):
     client = TestClient(build_app(assistant))
     order = {"text": "Order 4 units of SKU-300 for customer CUST-GLOBEX"}
     headers = {**H, "Idempotency-Key": "late-order"}
-    first = client.post("/api/v1/assistant", headers=headers, json=order).json()["approval_id"]
+    first = order_over_http(client, headers, order).json()["approval_id"]
     now = time.time()
     monkeypatch.setattr(time, "time", lambda: now + 24 * 3600 + 1)
     assert client.get("/api/v1/approvals?status=PENDING", headers=H).json() == []
@@ -138,8 +139,8 @@ def test_an_approval_nobody_decides_in_time_expires(assistant, monkeypatch):
     late = client.post(f"/api/v1/approvals/{first}/approve", headers=decider)
     assert late.status_code == 410 and "order again" in late.json()["detail"]
     assert [a["status"] for a in client.get("/api/v1/approvals", headers=H).json()] == ["EXPIRED"]
-    # the same order, sent again, opens a new approval, and that one works
-    second = client.post("/api/v1/assistant", headers=headers, json=order).json()
+    # the same order, sent and confirmed again, opens a new approval, and that one works
+    second = order_over_http(client, headers, order).json()
     assert second["status"] == "AWAITING_APPROVAL" and second["approval_id"] != first
     done = client.post(f"/api/v1/approvals/{second['approval_id']}/approve", headers=decider).json()
     assert done["order"]["status"] == "PAID"

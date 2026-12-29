@@ -69,7 +69,8 @@ The service uses E2A's v1.2 contracts (the proof that the framework improvements
 
 | Concern | Where | E2A |
 |---|---|---|
-| One request, declared steps: route → intake → specialist, one claim | `workflow/o2c_workflow.py` | `BaseWorkflow`, `Steps`, `Step`, `Route` |
+| One request, declared steps: route → intake, or route → specialist; the confirmed order in its own workflow, one claim | `workflow/o2c_workflow.py` | `BaseWorkflow`, `Steps`, `Step`, `Route` |
+| The user confirms the order the model read, before anything moves | `services/assistant.py` (`confirm`), `services/stores.py` (`ConfirmationStore`), `agents/order_execution_agent.py` | `GovernanceRefusal`, `BaseTransactionalStore` |
 | Human approval: pause, then `resume()` at the paused step, four eyes | `workflow/o2c_workflow.py`, `services/stores.py` (`ApprovalStore`) | `ApprovalStage`, `resume`, `BaseCheckpointStore` |
 | Capacity, token budget, firewall, entitlement, approval, redaction | `services/governance.py` | governance stages, typed refusals, `tool_policy` |
 | Each agent hook receives only what it declares (`state`, `ctx`, `io_read`, `io_modify`, …) | `agents/` | declared-parameter contract |
