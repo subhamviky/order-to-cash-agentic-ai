@@ -14,6 +14,7 @@ refusal; contains / forbidden; no_pii). The domain cases above keep their own sc
 Usage:  poetry run python -m o2c_agent_service.release.gate [--skip-tests] [--report FILE]
 """
 import sys
+import uuid
 from pathlib import Path
 
 from e2a.release import ProjectReleaseGate, run_release_gate
@@ -40,10 +41,11 @@ class O2CReleaseGate(ProjectReleaseGate):
         return self._built
 
     def _run_case(self, case) -> dict:
-        """E2A v1.9: one case on a fresh assistant (its own stores), so repeated trials and
-        orders never replay each other; the workflow's state with the answer as `response`."""
+        """E2A v1.9: one case on a fresh assistant and under its own order key, so repeated trials
+        and orders never replay each other, on durable stores either; the workflow's state with the answer as `response`."""
         assistant, role = build_assistant(), case.get("role", "viewer")
-        answer, state = assistant.handle_traced(case["input"]["query"], "acme", "gate", role)
+        answer, state = assistant.handle_traced(case["input"]["query"], "acme", "gate", role,
+                                                idempotency_key=f"gate-{uuid.uuid4()}")
         if case["input"].get("confirm"):                    # the user confirms the order: one path, both runs
             asked = state
             answer, state = assistant.confirm_traced(answer.confirmation_id, "acme", "gate", role)

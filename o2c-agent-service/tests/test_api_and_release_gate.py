@@ -73,6 +73,14 @@ def test_trajectory_cases_check_the_path_a_request_took():
     assert gate._probe(injection) == []
 
 
+def test_a_gate_case_runs_its_order_again_on_stores_that_keep_their_state(assistant, monkeypatch):
+    """With Firestore every assistant sees the same orders: a case must not get the replay of an earlier one."""
+    monkeypatch.setattr("o2c_agent_service.release.gate.build_assistant", lambda: assistant)
+    gate = O2CReleaseGate(run_tests=False)
+    order = {"role": "sales", "input": {"query": "Order 2 units of SKU-100 for customer CUST-ACME", "confirm": True}}
+    assert [gate._run_case(order)["status"] for _ in range(2)] == ["COMPLETED", "COMPLETED"]
+
+
 def test_release_gate_stops_at_a_leaked_secret_and_an_entry_point_override(tmp_path):
     (tmp_path / "src").mkdir()
     (tmp_path / "src" / "leak.py").write_text('KEY = "AKIA' + "ABCDEFGHIJKLMNOP" + '"\n')
