@@ -14,12 +14,12 @@
 | Document type | Design Document (HLD + LLD) |
 | Author | Subham Gupta, Principal Platform Architect |
 | Original design baseline | `subhamviky/order-to-cash-agentic-ai` `main` at `68a9a32`:<ul><li>**o2c-agent-service:** Python 3.12, FastAPI, about 2,070 lines in 38 modules; `policies/`, `knowledge/`, `evals/`; 14 test modules with 68 test functions.</li><li>**Built on:** **E2A v1.9.1** and **e2a-adapters 1.9.1** `[gcp]` (evaluation, Sections 11 and 13: E2A v1.9); `capability-oriented-dsa` v0.2.0.</li><li>**Infrastructure:** `infra/*.tf` (Google Cloud), `infra/api-gateway/openapi.yaml`, `infra/tests/gcp.tftest.hcl`.</li></ul> |
-| Date | 22 December 2026 (change gate and standing context, Section 13.1); 21 November 2026 (evaluation with E2A v1.9); first issue 16 November 2026 |
+| Date | 29 December 2026 (E2A v1.28.0, A2C gate v1.21.0); 22 December 2026 (change gate and standing context, Section 13.1); 21 November 2026 (evaluation with E2A v1.9); first issue 16 November 2026 |
 | Status | Current release context follows. The original baseline and historical results remain tied to their revisions. |
 
 ## Current implementation and release context
 
-The service uses E2A and adapter source v1.27.0 and optionally enables the Gemini provider pinned at v0.6.1. Its [service manifest](../../o2c-agent-service/pyproject.toml) declares these versions. Order and scheduled recovery retain their existing deterministic and E2A-governed paths. The order application owns order policy and its durable outcomes. Settlement and reconciliation retain ownership of their separate authoritative records. The ecosystem includes a separate adaptive finance assistant whose evidence and dependency combinations apply to that service.
+The service uses E2A v1.28.0 with the adapters of the same tag (package 1.17.0) and capability-oriented DSA v0.3.2, and optionally enables the Gemini provider pinned at v0.7.0. Its [service manifest](../../o2c-agent-service/pyproject.toml) declares these versions. Order and scheduled recovery retain their existing deterministic and E2A-governed paths. The order application owns order policy and its durable outcomes. Settlement and reconciliation retain ownership of their separate authoritative records. The ecosystem includes a separate adaptive finance assistant whose evidence and dependency combinations apply to that service.
 
 ## 1. Introduction
 
@@ -181,8 +181,8 @@ Sections 5 to 13 describe this current state; Section 14 records the remaining d
 | **AI-DLC / P0** | Poetry project, FastAPI `main.py`, Dockerfile, first test, generated from one request file | `aidlc/requests/o2c-agent-service.json`, `aidlc-scaffold.yml` |
 | **G2C** | `RouterAgent` skeleton on the installed E2A `BaseAgent`; hooks implemented by hand | `agents/router_agent.py` |
 | **A2C** | Spec, Google Cloud Terraform (Cloud Run, Pub/Sub with dead-letter topic, Secret Manager) and its test | `docs/a2c/spec.md`, `infra/main.tf`, `infra/tests/` |
-| **E2A v1.8.0** | <ul><li>`BaseAgent` ×5, `BaseWorkflow` (`Steps`, `Step`, `Route`, `resume()`);</li><li>`BaseGovernanceFramework` with stages, `BaseValidationService`;</li><li>`BaseRAGPipeline`, `BaseIndexingPipeline`, `BaseEmbeddingModel`, `BaseVectorIndex`, `RAGPipeline`;</li><li>`RestToolService`, `BaseToolService`, `BaseMCPServer`, `ModifyAccess`;</li><li>`BaseReconciliationService`, `BaseCheckpointStore`, `BrokerOutboxSweeper`;</li><li>`ProjectReleaseGate`, `SimulatedLLMService`, in-memory reference adapters.</li></ul> | everywhere |
-| **e2a-adapters 1.8.0** `[gcp]` | `workload_credentials` (a Google ID token exchanged for Entra, SI-01), `FirestoreTransactionalStore`, `FirestoreIdempotencyStore`, `FirestoreOutboxStore`, `FirestoreLease`, `PubSubBroker`, `identity_at_ingress` (`gcp_api_gateway`, Identity Platform claim preset) | `services/state.py`, `routers/identity.py` |
+| **E2A v1.28.0** | <ul><li>`BaseAgent` ×5, `BaseWorkflow` (`Steps`, `Step`, `Route`, `resume()`);</li><li>`BaseGovernanceFramework` with stages, `BaseValidationService`;</li><li>`BaseRAGPipeline`, `BaseIndexingPipeline`, `BaseEmbeddingModel`, `BaseVectorIndex`, `RAGPipeline`;</li><li>`RestToolService`, `BaseToolService`, `BaseMCPServer`, `ModifyAccess`;</li><li>`BaseReconciliationService`, `BaseCheckpointStore`, `BrokerOutboxSweeper`;</li><li>`ProjectReleaseGate`, `SimulatedLLMService`, in-memory reference adapters.</li></ul> | everywhere |
+| **e2a-adapters 1.17.0** `[gcp]` | `workload_credentials` (a Google ID token exchanged for Entra, SI-01), `FirestoreTransactionalStore`, `FirestoreIdempotencyStore`, `FirestoreOutboxStore`, `FirestoreLease`, `PubSubBroker`, `identity_at_ingress` (`gcp_api_gateway`, Identity Platform claim preset) | `services/state.py`, `routers/identity.py` |
 | **e2a-managed-providers** | Optional. A profile replaces `build_o2c_llm()` with a managed `llm_service`. The provider repository's CI runs this suite and a landscape run on every profile. | `run_project_suites.sh`, `run_landscape.py` there |
 | **DSA** | Governed `TOP_K` for re-ranking retrieved policies | `rag/policy_rag.py` |
 
@@ -464,12 +464,12 @@ AI-DLC generated the scaffold of `o2c-agent-service`; the domain logic was compl
 | Part | Where | What it does |
 |---|---|---|
 | Standing context | `o2c-agent-service/AGENTS.md`, `o2c-agent-service/CLAUDE.md` (imports `AGENTS.md`), `.github/instructions/o2c-agent-service.instructions.md` | Generated by A2C (`aidlc-build --upgrade`, 22 December 2026) from the same request as the scaffold, and recorded in its manifest. Tells any coding agent which files are generated, which rules hold and which checks to run. Guidance only: it enforces nothing. |
-| Gate | `.github/workflows/aidlc-verify.yml`, on every pull request | Runs `aidlc-verify` for `o2c-agent-service`: path rules (generated `.a2c/` records and dependency declarations need the `aidlc:regeneration` label; infrastructure files need `aidlc:allow-infra`; other `.env` files always fail), then compile, conformance compared with the merge base, a secret scan and the critic. |
+| Gate | `.github/workflows/aidlc-verify.yml`, on every pull request | Runs `aidlc-verify` for `o2c-agent-service`: path rules (generated `.a2c/` records and dependency declarations need the `aidlc:regeneration` label; infrastructure files need `aidlc:allow-infra`; other `.env` files always fail). A label counts only when a maintainer who did not open the pull request set it after the last push. Then compile, conformance compared with the merge base, a secret scan, no fewer tests than before and the critic. |
 | Tests | `o2c-ci`, unchanged | The gate does not replace the suite; both must pass. |
 
 The upgrade had no manifest to start from (the service was scaffolded by A2C v1.1.0, before manifests), so it used the untouched scaffold on the `aidlc/o2c-agent-service` branch as its baseline. It replaced no file; five files the project had changed got a patch to review, which was not applied. It also added generated contract tests (`test_agents_contract.py`, `test_bindings.py`, `test_conformance.py`) and the modules they need.
 
-The same gate was trialled on the payment reconciliation engine on 21 December 2026 (synthetic data, CI): one pull request held for the label, one passed and one failed because it added a dependency. That proves the gate's rules, not the quality of any coding agent's changes. A2C v1.10.0 provides the gate, and the workflow is pinned to that release. See [ADR 0012](../engineering/adr/0012-every-pull-request-runs-the-aidlc-verify-gate.md).
+The same gate was trialled on the payment reconciliation engine on 21 December 2026 (synthetic data, CI): one pull request held for the label, one passed and one failed because it added a dependency. That proves the gate's rules, not the quality of any coding agent's changes. A2C v1.10.0 introduced the gate; the workflow is pinned to v1.21.0. See [ADR 0012](../engineering/adr/0012-every-pull-request-runs-the-aidlc-verify-gate.md).
 
 ## 14. Gaps, Deviations and Backlog
 
@@ -486,7 +486,7 @@ The same gate was trialled on the payment reconciliation engine on 21 December 2
 | G-7 | The subscription `…-events-sub` has no consumer in the landscape | Note | Events are available; settlement or analytics consumers are future work |
 | G-8 | `/internal/events/publish`, `/internal/orders/recover` and `/api/v1/usage` have no caller check in the service | Note | Not routed by API Gateway, so only direct Cloud Run invokers (the scheduler, operators) reach them; a role check would make that explicit |
 | G-9 | Cloud Run ingress is `INGRESS_TRAFFIC_ALL` | Note | Protected by IAM invokers; internal ingress plus the gateway would narrow it further |
-| G-10 | `capability-oriented-dsa` is pinned at v0.2.0; the other projects use v0.3.0 | Note | `TOP_K` is unchanged; align on the next upgrade |
+| G-10 | `capability-oriented-dsa` was pinned at v0.2.0 while reconciliation used v0.3.0 | Done | All projects pin v0.3.2 since 29 December 2026 |
 | G-11 | The model is simulated, and embeddings are a hashed bag of words | By design | A managed provider by profile (Section 5.7); real embeddings with the same port |
 | D-1 | The requirements state one instance and in-memory state | Done since | Firestore state, up to three instances (Sections 5.4, 6) |
 | D-2 | The requirements list authentication and order events as backlog | Done since | Identity at ingress; transactional outbox to Pub/Sub |
