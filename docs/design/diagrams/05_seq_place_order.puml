@@ -1,15 +1,15 @@
 @startuml
 !include ../common/style.puml
-title Placing a large order: pause for approval, resume, saga
+title Placing a large order: confirm, pause for approval, resume, saga
 autonumber "<b>0."
 actor Sales
 actor Approver as "Finance approver"
 participant API as "routers/assistant"
 participant A as "O2CAssistant"
-participant WF as "O2CWorkflow\n(BaseWorkflow)"
+participant WF as "O2CWorkflow (reads)\nOrderWorkflow (posts)"
 participant G as "O2CGovernance\nstages"
 participant EX as "OrderExecutionAgent"
-database FS as "Firestore\n(claims, approvals,\norders, outbox)"
+database FS as "Firestore\n(claims, confirmations,\napprovals, orders, outbox)"
 participant SET as "settlement-service"
 Sales -> API : POST /api/v1/assistant\n"order 5 SKU-300 for CUST-ACME"
 API -> A : handle(text, tenant, user, role, key)
@@ -17,6 +17,15 @@ A -> A : validation + InflightLimiter.slot()
 A -> WF : execute(state)
 WF -> G : capacity, budget, firewall, entitlement
 WF -> WF : route (RouterAgent), intake (OrderIntakeAgent)
+A -> A : amount = 7250.00 from catalog
+A -> FS : ConfirmationStore.save
+A --> Sales : AWAITING_CONFIRMATION, confirmation_id,\ncustomer, product, quantity, price
+== The same user confirms ==
+Sales -> API : POST /api/v1/confirmations/{id}/confirm
+API -> A : confirm(id, tenant, user, role)
+A -> A : same user, in time, same price
+A -> FS : confirmation PENDING -> CONFIRMED (CAS)
+A -> WF : OrderWorkflow.execute(stored values, no model step)
 WF -> FS : idempotency claim ("o2c-" + sha256(order))
 WF -> EX : _prepare: amount = 7250.00 from catalog
 WF -> G : ApprovalStage: amount > 5000.00
@@ -28,6 +37,7 @@ API -> A : approve(id, tenant, user, role)
 A -> WF : resume(id, decision)
 WF -> WF : _authorize_decision: role finance-approver,\nnot the requester (four eyes)
 WF -> FS : ApprovalStore.decide: PENDING -> APPROVED (CAS)
+WF -> EX : _apply_policy: confirmed, at this price
 WF -> EX : _act(io_modify)
 EX -> EX : credit limit check (refuse: REFUSED)
 EX -> FS : OrderStore.create (RESERVING, no event)

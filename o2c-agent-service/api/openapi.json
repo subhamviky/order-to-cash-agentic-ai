@@ -115,6 +115,17 @@
             "title": "Citations",
             "type": "array"
           },
+          "confirmation_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confirmation Id"
+          },
           "correlation_id": {
             "anyOf": [
               {
@@ -155,6 +166,16 @@
           "status": {
             "title": "Status",
             "type": "string"
+          },
+          "to_confirm": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OrderToConfirm"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -311,6 +332,55 @@
           "quantity"
         ],
         "title": "OrderRequest",
+        "type": "object"
+      },
+      "OrderToConfirm": {
+        "description": "What the user has to check before confirming.",
+        "properties": {
+          "amount": {
+            "title": "Amount",
+            "type": "string"
+          },
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "customer_id": {
+            "title": "Customer Id",
+            "type": "string"
+          },
+          "customer_name": {
+            "title": "Customer Name",
+            "type": "string"
+          },
+          "expires_at": {
+            "title": "Expires At",
+            "type": "number"
+          },
+          "product_name": {
+            "title": "Product Name",
+            "type": "string"
+          },
+          "quantity": {
+            "title": "Quantity",
+            "type": "integer"
+          },
+          "sku": {
+            "title": "Sku",
+            "type": "string"
+          }
+        },
+        "required": [
+          "customer_id",
+          "customer_name",
+          "sku",
+          "product_name",
+          "quantity",
+          "amount",
+          "currency",
+          "expires_at"
+        ],
+        "title": "OrderToConfirm",
         "type": "object"
       },
       "ValidationError": {
@@ -663,6 +733,75 @@
           }
         },
         "summary": "Ask"
+      }
+    },
+    "/api/v1/confirmations/{confirmation_id}/confirm": {
+      "post": {
+        "operationId": "confirm_api_v1_confirmations__confirmation_id__confirm_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "confirmation_id",
+            "required": true,
+            "schema": {
+              "title": "Confirmation Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-tenant-id",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "X-Tenant-Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-user-id",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "X-User-Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-user-role",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "X-User-Role",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssistantResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Confirm"
       }
     },
     "/api/v1/orders/{order_id}": {

@@ -18,3 +18,4 @@ Template: [`0000-template.md`](0000-template.md).
 | [0010](0010-cloud-run-iam-with-google-id-token-service.md) | Cloud Run IAM with a Google ID token; service-to-service tokens exchanged where needed | Accepted |
 | [0011](0011-admission-control-at-20-requests-flight.md) | Admission control at 20 requests in flight | Accepted |
 | [0012](0012-every-pull-request-runs-the-aidlc-verify-gate.md) | Every pull request runs the `aidlc-verify` gate; coding agents get standing context | Accepted |
+| [0013](0013-user-confirms-an-order-read-from-text.md) | The user confirms an order that a model read from free text, before anything is reserved or charged | Accepted |

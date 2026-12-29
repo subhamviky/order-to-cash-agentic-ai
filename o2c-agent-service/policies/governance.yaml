@@ -13,6 +13,9 @@ tools:                         # per-agent tool allow-list; anything else is den
   KnowledgeAgent: []
   RouterAgent: []
 
+confirmation:                  # the model reads an order from free text; its user confirms the stored values before anything moves
+  expires_after_minutes: 30    # an order nobody confirms in this time is dropped: order again
+
 approval:
   threshold: "5000.00"         # orders above this amount wait for a human decision
   approver_role: finance-approver

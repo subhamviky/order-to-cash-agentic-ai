@@ -16,5 +16,6 @@
 | O8 | **Denial of service**: a burst | capacity stage: over 20 in flight is 503 | ADR 0011 |
 | O9 | **Elevation**: MCP used to write | only `check_stock` and `get_order`, read-only | ADR 0009 |
 | O10 | **Elevation**: unauthenticated internal routes | `/internal/*` and `/api/v1/usage` have no caller check in the service; only direct Cloud Run invokers reach them (G-8) | residual |
+| O11 | **Tampering**: a customer, product or quantity that the model misread, or that a text led it to, is paid | the user confirms the stored values and price; the posting agent refuses an unconfirmed order | I-9, ADR 0013 |
 
-Residual: G-8 and G-9 (ingress `INGRESS_TRAFFIC_ALL`, protected by IAM); the Secret Manager secret from the scaffold is not read (G-6); single-tenant catalog (G-5); a model that is simulated by default; no penetration test.
+Residual: a user who confirms without reading; G-8 and G-9 (ingress `INGRESS_TRAFFIC_ALL`, protected by IAM); the Secret Manager secret from the scaffold is not read (G-6); single-tenant catalog (G-5); a model that is simulated by default; no penetration test.

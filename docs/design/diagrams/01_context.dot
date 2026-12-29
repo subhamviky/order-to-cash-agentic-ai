@@ -8,7 +8,7 @@ digraph G {
   gw [label="API Gateway\nverifies the Identity Platform token", fillcolor="#FBF3E6", color="#D4A017"];
   subgraph cluster_o2c { label=<<b>o2c-agent-service (Google Cloud Run)</b>>; style="rounded,filled"; fillcolor="#EAF2FA"; color="#2E75B6";
     api [label="FastAPI routers\nassistant · approvals · orders · /mcp"];
-    wf [label="O2CWorkflow: route → intake → act\nunder governance stages"];
+    wf [label="O2CWorkflow: route → intake; OrderWorkflow: act\nunder governance stages"];
     ag [label="Router · Intake · OrderExecution\nFinance · Knowledge agents"];
     st [label="Order, stock, approval stores\nidempotency claims · outbox"];
     api -> wf -> ag; ag -> st;

@@ -1,6 +1,14 @@
 @startuml
 !include ../common/style.puml
-title Order and approval states
+title Confirmation, order and approval states
+state "Confirmation" as CF {
+  state "PENDING" as CP
+  state "CONFIRMED" as CC
+  [*] --> CP : the model read an order
+  CP --> CC : the same user, in time,\nat the same price
+  CP --> [*] : time over, or another price\n(a new confirmation)
+  CC --> [*] : OrderWorkflow runs
+}
 state "Order" as O {
   [*] --> REFUSED : credit limit
   [*] --> RESERVING : order recorded (no event)

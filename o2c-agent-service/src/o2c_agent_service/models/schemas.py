@@ -20,6 +20,30 @@ class OrderRequest(BaseModel):
     quantity: int = Field(gt=0, le=1000)
 
 
+class Confirmation(BaseModel):
+    """An order as the model read it, priced from the catalog, until the user who asked for it confirms it."""
+    confirmation_id: str
+    tenant_id: str
+    requested_by: str
+    order_request: OrderRequest
+    amount: Decimal
+    idempotency_key: str
+    status: Literal["PENDING", "CONFIRMED"] = "PENDING"
+    expires_at: float                                        # epoch seconds
+
+
+class OrderToConfirm(BaseModel):
+    """What the user has to check before confirming."""
+    customer_id: str
+    customer_name: str
+    sku: str
+    product_name: str
+    quantity: int
+    amount: Decimal
+    currency: str
+    expires_at: float
+
+
 class Order(BaseModel):
     order_id: str
     tenant_id: str
@@ -51,10 +75,12 @@ class Approval(BaseModel):
 
 
 class AssistantResponse(BaseModel):
-    status: str                      # COMPLETED | AWAITING_APPROVAL | NEEDS_CLARIFICATION | REFUSED | REPLAYED | ...
+    status: str                      # COMPLETED | AWAITING_CONFIRMATION | AWAITING_APPROVAL | NEEDS_CLARIFICATION | REFUSED | REPLAYED | ...
     intent: Optional[str] = None
     answer: str
     order: Optional[Order] = None
+    confirmation_id: Optional[str] = None
+    to_confirm: Optional[OrderToConfirm] = None
     approval_id: Optional[str] = None
     citations: List[str] = Field(default_factory=list)
     degraded: bool = False

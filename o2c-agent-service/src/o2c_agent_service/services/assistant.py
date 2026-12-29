@@ -1,14 +1,19 @@
-"""The O2C assistant: composition root and the service's four capabilities.
+"""The O2C assistant: composition root and the service's five capabilities.
 
 handle():            validate the request, then O2CWorkflow.execute(): route -> (orders:
-                     intake) -> the specialist, every step behind the governance stages.
-approve() / reject(): a finance approver's decision. O2CWorkflow.resume() continues the
+                     intake) | the specialist, every step behind the governance stages. An
+                     order is priced and stored; nothing moves until its user confirms it.
+confirm():           the user confirms the stored customer, product, quantity and price.
+                     OrderWorkflow.execute() runs exactly those values; no model reads anything.
+approve() / reject(): a finance approver's decision. OrderWorkflow.resume() continues the
                      paused order at its step, under the same idempotency key, exactly once.
 recover_stuck():     the scheduled sweep: every order left unfinished for a while, recovered.
 recover():           an unfinished order (payment UNKNOWN, or a saga a crash stopped), through
                      O2CRecovery.reconcile() (E2A BaseReconciliationService).
 """
 import os
+import time
+import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Dict, Optional, Tuple
@@ -23,17 +28,17 @@ from ..agents.knowledge_agent import KnowledgeAgent
 from ..agents.order_execution_agent import OrderExecutionAgent, order_id_for
 from ..agents.order_intake_agent import OrderIntakeAgent
 from ..agents.router_agent import RouterAgent
-from ..models.schemas import AssistantResponse, Order
+from ..models.schemas import AssistantResponse, Confirmation, Order, OrderRequest, OrderToConfirm
 from ..rag.policy_rag import load_knowledge, policy_rag
 from ..tools.local import local_tools
 from ..tools.mcp_server import O2CMCPServer
 from ..tools.services import reconciliation_tools, settlement_tools
-from ..workflow.o2c_workflow import O2CWorkflow
+from ..workflow.o2c_workflow import O2CWorkflow, OrderWorkflow, order_key
 from .catalog import Catalog
 from .governance import GovernancePolicy, O2CGovernance
 from .recovery import O2CRecovery
 from .state import event_ports, events_topic, state_ports
-from .stores import FINAL_STATUSES, ApprovalStore, InventoryStore, OrderStore
+from .stores import FINAL_STATUSES, ApprovalStore, ConfirmationStore, InventoryStore, OrderStore
 from .validation import O2CValidationService
 
 HELP = "I can place orders, report an order's payment status, list payment exceptions and answer O2C policy questions."
@@ -44,11 +49,15 @@ class Forbidden(Exception):
 
 
 class Expired(Exception):
-    """The approval was not decided in time (HTTP 410)."""
+    """The order was not confirmed, or its approval not decided, in time (HTTP 410)."""
+
+
+class PriceChanged(Exception):
+    """The catalog price is not the one the user would confirm (HTTP 409)."""
 
 
 class NotFound(Exception):
-    """No such approval or order for this tenant (HTTP 404)."""
+    """No such confirmation, approval or order for this tenant (HTTP 404)."""
 
 
 class O2CAssistant:
@@ -61,6 +70,7 @@ class O2CAssistant:
         self.llm = llm
         rows, claims = state or state_ports()     # (BaseTransactionalStore, BaseIdempotencyStore)
         self.orders, self.approvals = OrderStore(rows, events_topic()), ApprovalStore(rows)
+        self.confirmations = ConfirmationStore(rows)
         # order events: committed with each order change, published by this sweeper (services/events.py)
         self.broker, lease = events or event_ports()
         self.events = BrokerOutboxSweeper(rows.outbox, self.broker, lock=lease) if self.orders.emits_events else None
@@ -89,8 +99,8 @@ class O2CAssistant:
             raise RuntimeError(f"knowledge not indexed: {report['failed_keys']}")
 
         finance = FinanceAgent()
-        self.workflow = O2CWorkflow(self.policy, RouterAgent(), OrderIntakeAgent(self.catalog), {
-            "PLACE_ORDER": OrderExecutionAgent(self.catalog, self.orders, self.inventory),
+        self.order_workflow = OrderWorkflow(self.policy, OrderExecutionAgent(self.catalog, self.orders, self.inventory))
+        self.workflow = O2CWorkflow(RouterAgent(), OrderIntakeAgent(self.catalog), {
             "ORDER_STATUS": finance, "PAYMENT_EXCEPTIONS": finance,
             "POLICY_QUESTION": KnowledgeAgent(self.rag)})
         self.recovery = O2CRecovery(self.orders, self.inventory, self.catalog, self.policy, self.store)
@@ -110,8 +120,35 @@ class O2CAssistant:
             state["correlation_id"] = correlation_id
         self._check("RouterAgent", state)
         with self.governance.limiter.slot():
-            state = self.workflow.execute(state, self._request_config(), idempotency_key=idempotency_key)
+            state = self.workflow.execute(state, self._request_config())
+        if state.get("order_request") and not (state.get("refusal") or state.get("errors")):
+            return self._propose(state, idempotency_key)
         return self._outcome(state), state
+
+    def confirm(self, confirmation_id: str, tenant_id: str, user_id: str, role: str,
+                correlation_id: Optional[str] = None) -> AssistantResponse:
+        return self.confirm_traced(confirmation_id, tenant_id, user_id, role, correlation_id)[0]
+
+    def confirm_traced(self, confirmation_id: str, tenant_id: str, user_id: str, role: str,
+                       correlation_id: Optional[str] = None) -> Tuple[AssistantResponse, Dict]:
+        """Execute the stored order, once: only for the user who asked for it, in time, and at the price they saw.
+        Repeating it (a lost answer) is safe, because it runs under the order's own idempotency key."""
+        confirmation = self.confirmations.get(tenant_id, confirmation_id)
+        if confirmation is None:
+            raise NotFound(f"confirmation {confirmation_id}")
+        if confirmation.requested_by != user_id:
+            raise Forbidden("only the user who asked for the order can confirm it")
+        state = self._confirmed_state(confirmation, role, correlation_id)
+        self._check("OrderExecutionAgent", state)
+        if self.orders.get(tenant_id, order_id_for(confirmation.idempotency_key)) is None:
+            if confirmation.status == "PENDING" and time.time() >= confirmation.expires_at:
+                raise Expired(f"confirmation {confirmation_id} expired: nothing was reserved or charged; order again")
+            price = self._price(confirmation.order_request)
+            if price != confirmation.amount:
+                raise PriceChanged(f"the price is now {price} {self.catalog.currency}, not {confirmation.amount}: "
+                                   "nothing was reserved or charged; order again")
+        self.confirmations.confirm(confirmation)
+        return self._execute(state, confirmation.idempotency_key)
 
     def approve(self, approval_id: str, tenant_id: str, user_id: str, role: str) -> AssistantResponse:
         state = self._decide(approval_id, tenant_id, {"approved": True, "decided_by": user_id, "role": role})
@@ -181,10 +218,70 @@ class O2CAssistant:
         return {"approval_ttl_seconds": self.policy.approval_ttl_seconds, **self.config,
                 "max_token_budget": self.policy.max_token_budget}
 
+    def _price(self, request: OrderRequest):
+        return self.catalog.price(request.sku, request.quantity)
+
+    def _propose(self, state, client_key: Optional[str]) -> Tuple[AssistantResponse, Dict]:
+        """The order the model read: store it with its price and ask its user to confirm it. An order that is
+        already recorded under this key was confirmed before, so it is replayed."""
+        request, tenant_id, user_id = OrderRequest(**state["order_request"]), state["tenant_id"], state["user_id"]
+        key = client_key or order_key(state)
+        placed = self.orders.get(tenant_id, order_id_for(key))
+        if placed is not None:
+            if (placed.customer_id, placed.sku, placed.quantity, placed.requested_by) != \
+                    (request.customer_id, request.sku, request.quantity, user_id):
+                return self._result(dict(state, status="CONFLICT")), state
+            confirmation = Confirmation(confirmation_id="", tenant_id=tenant_id, requested_by=user_id, amount=placed.amount,
+                                        order_request=request, idempotency_key=key, expires_at=0)
+            return self._execute(self._confirmed_state(confirmation, state["role"], state["correlation_id"]), key)
+        while True:
+            now, amount = time.time(), self._price(request)
+            current, version = self.confirmations.current(tenant_id, key)
+            if current is not None and (current.status == "CONFIRMED" or now < current.expires_at):
+                if (current.order_request, current.requested_by) != (request, user_id):
+                    return self._result(dict(state, status="CONFLICT")), state
+                if current.status == "PENDING" and current.amount == amount:
+                    return self._ask_to_confirm(state, current), state
+            new = Confirmation(confirmation_id=str(uuid.uuid4()), tenant_id=tenant_id, requested_by=user_id,
+                               order_request=request, amount=amount, idempotency_key=key,
+                               expires_at=now + self.policy.confirmation_ttl_seconds)
+            if self.confirmations.save(new, version):
+                return self._ask_to_confirm(state, new), state
+
+    def _ask_to_confirm(self, state, confirmation: Confirmation) -> AssistantResponse:
+        request, amount = confirmation.order_request, confirmation.amount
+        customer, product = self.catalog.customers[request.customer_id], self.catalog.products[request.sku]
+        approval = " It then waits for a finance approver." if amount > self.policy.approval_threshold else ""
+        return self._answer(
+            state, "AWAITING_CONFIRMATION",
+            f"Please check and confirm: {request.quantity} x {request.sku} ({product.name}) for {request.customer_id} "
+            f"({customer.name}), {amount} {self.catalog.currency}.{approval} Nothing was reserved or charged yet. "
+            f"Confirm it within {self.policy.confirmation_ttl_seconds / 60:g} minutes "
+            f"(confirmation {confirmation.confirmation_id}).",
+            confirmation_id=confirmation.confirmation_id,
+            to_confirm=OrderToConfirm(customer_id=request.customer_id, customer_name=customer.name, sku=request.sku,
+                                      product_name=product.name, quantity=request.quantity, amount=amount,
+                                      currency=self.catalog.currency, expires_at=confirmation.expires_at))
+
+    @staticmethod
+    def _confirmed_state(confirmation: Confirmation, role: str, correlation_id: Optional[str]) -> Dict:
+        """The order run starts from the stored values only; its text is written here, not by a model or a user."""
+        request = confirmation.order_request
+        return {"tenant_id": confirmation.tenant_id, "user_id": confirmation.requested_by, "role": role,
+                "intent": "PLACE_ORDER", "order_request": request.model_dump(),
+                "confirmed_amount": str(confirmation.amount),
+                "query": f"Confirmed order: {request.quantity} x {request.sku} for {request.customer_id}",
+                **({"correlation_id": correlation_id} if correlation_id else {})}
+
+    def _execute(self, state: Dict, key: str) -> Tuple[AssistantResponse, Dict]:
+        with self.governance.limiter.slot():
+            state = self.order_workflow.execute(state, self._request_config(), idempotency_key=key)
+        return self._outcome(state), state
+
     def _decide(self, approval_id, tenant_id, decision) -> Dict:
         try:
             with self.governance.limiter.slot():
-                return self.workflow.resume(approval_id, decision, self._request_config(), tenant_id=tenant_id)
+                return self.order_workflow.resume(approval_id, decision, self._request_config(), tenant_id=tenant_id)
         except ResumeRefused as refused:
             if refused.code == "UNKNOWN_CHECKPOINT":
                 raise NotFound(f"approval {approval_id}") from refused

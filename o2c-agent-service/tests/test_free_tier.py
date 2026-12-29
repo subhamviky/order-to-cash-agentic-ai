@@ -8,6 +8,7 @@ import types
 import pytest
 from fastapi.testclient import TestClient
 
+from conftest import order_over_http
 from o2c_agent_service.main import build_app
 from o2c_agent_service.services.llm import build_o2c_llm
 
@@ -39,7 +40,7 @@ def client(assistant, monkeypatch):
 
 
 def test_the_caller_is_the_email_cloud_run_verified_acting_in_its_granted_role(client):
-    placed = client.post("/api/v1/assistant", headers=id_token(SALES), json=ORDER)
+    placed = order_over_http(client, id_token(SALES), ORDER)
     assert placed.status_code == 200 and placed.json()["status"] == "AWAITING_APPROVAL"
     approval = placed.json()["approval_id"]
     # the requester holds no approver role; the approver does (its first role that is not a tenant grant)

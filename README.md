@@ -38,7 +38,7 @@ This repository went through three stages. Each one is kept, so the path can be 
 
 | In the spike | In `main` | Framework that made the difference |
 |---|---|---|
-| LangGraph state machine with five agents | One E2A workflow of declared steps: router (G2C-generated skeleton) → intake → the specialist (execution, finance, knowledge), under one idempotency claim; an approval resumes the order at its paused step | E2A `BaseWorkflow` (`Steps`, `resume`), `BaseAgent` |
+| LangGraph state machine with five agents | One E2A workflow of declared steps: router (G2C-generated skeleton) → intake → the specialist (finance, knowledge). An order is shown to its user, who confirms it; a second workflow then executes the stored values under one idempotency claim, and an approval resumes it at its paused step | E2A `BaseWorkflow` (`Steps`, `resume`), `BaseAgent` |
 | Bedrock models | E2A `SimulatedLLMService` behind the same boundary; every model output is checked before use | E2A LLM service boundary |
 | OpenSearch hybrid search | BM25 + vectors with reciprocal rank fusion, re-ranked by a governed `TOP_K`; answers must cite and be grounded; one embedding model and one index shared by both sides | E2A `RAGPipeline` (embedding and index ports); DSA `TOP_K` |
 | `governance.yaml` tool matrix | Kept and extended: entitlements, tool allow-list, approval threshold with four eyes, firewall, PII redaction, capacity, as ordered governance stages with typed refusals | E2A `BaseGovernanceFramework` (stages), `BaseValidationService` |
@@ -65,7 +65,7 @@ The model is chosen by `E2A_PROVIDER_PROFILE` (`build_o2c_llm()`); the agents an
 
 | Service | Stack | Role |
 |---|---|---|
-| `o2c-agent-service` | Python 3.12, FastAPI, E2A, DSA; Cloud Run (Terraform) | Orders with human approval, payment status, payment exceptions, policy answers; MCP tools |
+| `o2c-agent-service` | Python 3.12, FastAPI, E2A, DSA; Cloud Run (Terraform) | Orders that their user confirms, with human approval above a limit, payment status, payment exceptions, policy answers; MCP tools |
 
 **Its place in the landscape:** places orders as settlements in [financial-settlement-platform](https://github.com/subhamviky/financial-settlement-platform) and reads open exceptions from [payment-reconciliation-engine](https://github.com/subhamviky/payment-reconciliation-engine). The `landscape-demo` workflow runs all three projects together in sixteen checked steps, from an order in plain language to a write-off in the settlement ledger.
 

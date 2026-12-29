@@ -1,5 +1,6 @@
 """OrderExecutionAgent: places an order as a deterministic saga (E2A v1.2 contract).
 
+It runs only an order its user has confirmed (_apply_policy), at the price they saw.
 _prepare prices the order (a read); the governance stages then decide whether a human
 must approve it (the workflow pauses and resume() continues here). There is no model
 step: _act runs the saga through io_modify, every material call with its own
@@ -21,7 +22,7 @@ the payment on the order id. No order is charged twice, and no stock is lost or 
 import hashlib
 from decimal import Decimal
 
-from e2a import BaseAgent, PhysicalOutcome
+from e2a import BaseAgent, GovernanceRefusal, PhysicalOutcome
 
 from ..models.schemas import Order, OrderRequest
 from ..services.catalog import Catalog
@@ -43,6 +44,18 @@ class OrderExecutionAgent(BaseAgent):
     def _prepare(self, state, ctx) -> None:
         request = OrderRequest(**state['order_request'])
         state['amount'] = str(self.catalog.price(request.sku, request.quantity))
+
+    def _apply_policy(self, state, ctx) -> None:
+        """The last check before anything moves. state['confirmed_amount'] is written by O2CAssistant from the
+        stored confirmation; the model and the request cannot set it. An order that is already recorded is only
+        continued or replayed, at its own price."""
+        confirmed = state.get('confirmed_amount')
+        if confirmed is None:
+            raise GovernanceRefusal('the order was not confirmed by its user; order again', 'confirmation',
+                                    code='NOT_CONFIRMED', retryable=True)
+        if confirmed != state['amount'] and self.orders.get(ctx.tenant_id, order_id_for(ctx.idempotency_key)) is None:
+            raise GovernanceRefusal(f"the price changed from {confirmed} to {state['amount']} after the confirmation; "
+                                    'order again', 'confirmation', code='PRICE_CHANGED', retryable=True)
 
     def _build_messages(self, state, ctx):
         return None                                   # a deterministic saga: no model step

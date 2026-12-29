@@ -34,7 +34,18 @@ def assistant(make_assistant):
 
 
 def ask(assistant, text, role="sales", user="u-sales", key=None):
-    return assistant.handle(text, "acme", user, role, key)
+    """Ask, and confirm at once when the answer is an order to confirm (test_order_confirmation.py tests that step)."""
+    answer = assistant.handle(text, "acme", user, role, key)
+    if answer.status == "AWAITING_CONFIRMATION":
+        answer = assistant.confirm(answer.confirmation_id, "acme", user, role)
+    return answer
+
+
+def order_over_http(client, headers, body):
+    """The same over HTTP: the response of the confirmation."""
+    asked = client.post("/api/v1/assistant", headers=headers, json=body)
+    assert asked.status_code == 200 and asked.json()["status"] == "AWAITING_CONFIRMATION", asked.text
+    return client.post(f"/api/v1/confirmations/{asked.json()['confirmation_id']}/confirm", headers=headers)
 
 
 @pytest.fixture(autouse=True)
