@@ -20,10 +20,12 @@ keys make a repeated reservation or release a no-op, and settlement-service de-d
 the payment on the order id. No order is charged twice, and no stock is lost or counted twice.
 """
 import hashlib
+from typing import Any, Dict, List
 from decimal import Decimal
 
-from e2a import BaseAgent, GovernanceRefusal, PhysicalOutcome
+from e2a import BaseAgent, GovernanceRefusal, ModifyAccess, PhysicalOutcome, RequestContext
 
+from ..models.state import O2CState
 from ..models.schemas import Order, OrderRequest
 from ..services.catalog import Catalog
 from ..services.stores import InventoryStore, OrderStore
@@ -41,11 +43,11 @@ class OrderExecutionAgent(BaseAgent):
     def __init__(self, catalog: Catalog, orders: OrderStore, inventory: InventoryStore) -> None:
         self.catalog, self.orders, self.inventory = catalog, orders, inventory
 
-    def _prepare(self, state, ctx) -> None:
+    def _prepare(self, state: O2CState, ctx: RequestContext) -> None:
         request = OrderRequest(**state['order_request'])
         state['amount'] = str(self.catalog.price(request.sku, request.quantity))
 
-    def _apply_policy(self, state, ctx) -> None:
+    def _apply_policy(self, state: O2CState, ctx: RequestContext) -> None:
         """The last check before anything moves. state['confirmed_amount'] is written by O2CAssistant from the
         stored confirmation; the model and the request cannot set it. An order that is already recorded is only
         continued or replayed, at its own price."""
@@ -57,10 +59,10 @@ class OrderExecutionAgent(BaseAgent):
             raise GovernanceRefusal(f"the price changed from {confirmed} to {state['amount']} after the confirmation; "
                                     'order again', 'confirmation', code='PRICE_CHANGED', retryable=True)
 
-    def _build_messages(self, state, ctx):
+    def _build_messages(self, state: O2CState, ctx: RequestContext) -> None:
         return None                                   # a deterministic saga: no model step
 
-    def _act(self, state, ctx, io_modify) -> list:
+    def _act(self, state: O2CState, ctx: RequestContext, io_modify: ModifyAccess) -> List[PhysicalOutcome]:
         request, amount = OrderRequest(**state['order_request']), Decimal(state['amount'])
         order_id = order_id_for(ctx.idempotency_key)
         order = self.orders.get(ctx.tenant_id, order_id)
@@ -116,7 +118,7 @@ def outcome_of(order: Order) -> PhysicalOutcome:
     return PhysicalOutcome.UNKNOWN
 
 
-def respond(state, order: Order) -> None:
+def respond(state: O2CState, order: Order) -> None:
     """The deterministic agent's response: the order, degraded while the payment is unknown."""
     state['order'] = order.model_dump(mode='json')
     state['response'] = {'order': state['order'], 'degraded': order.status == 'PAYMENT_UNKNOWN'}

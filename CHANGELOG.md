@@ -3,6 +3,10 @@
 Newest first. [Keep a Changelog](https://keepachangelog.com). Released by commit and Cloud Run revision.
 
 ## 31 December 2026
+### Changed
+- The run state is typed (`O2CState`), and the agent and workflow hooks have complete types. The local tools take `tool_input`, the MCP route takes `mcp_request` (`openapi.json` is the same). No behaviour, stored key, field, API or event changed.
+- The `aidlc-verify` workflow moves to A2C v1.22.1, so the gate now checks changed Python functions against `coding_convention.toml` (`warn`). `aidlc-change` and `aidlc-scaffold` stay on v1.21.0.
+
 ### Added
 - [Requirements](docs/requirements/REQUIREMENTS.md) (use cases, business rules, acceptance criteria), [`specs/`](specs/README.md) linking them and the invariants to code and tests, `tools/validate_specs.py` and the `specs-ci` workflow. They describe the service as it is.
 - `o2c-agent-service/coding_convention.toml` (`e2a-default`, `warn`), a root `AGENTS.md` and `CLAUDE.md`, and the [coding standard](https://github.com/subhamviky/e2a-framework/blob/main/docs/coding-standard.md) in the README and design document. No service code changed, and nothing is checked against the convention yet.

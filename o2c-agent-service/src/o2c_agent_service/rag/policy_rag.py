@@ -14,7 +14,7 @@ import math
 import re
 from collections import Counter
 from pathlib import Path
-from typing import Dict, List
+from typing import Any, Dict, List
 
 from capability_oriented_dsa import DSAFacade, SequenceState
 from e2a import BaseEmbeddingModel, BaseIndexingPipeline, BaseRAGPipeline, BaseVectorIndex, RAGPipeline
@@ -81,7 +81,8 @@ class PolicyIndex(BaseVectorIndex):
         for chunk_id in [c for c, v in space.items() if v["doc_id"] == doc_id]:
             del space[chunk_id]
 
-    def search(self, namespace, query_text, query_vector, top_k):
+    def search(self, namespace: str, query_text: str, query_vector: List[float],
+               top_k: int) -> List[Dict[str, Any]]:
         chunks = list(self.namespaces.get(namespace, {}).values())
         query_terms = tokens(query_text)
         if not chunks or not query_terms:
@@ -90,10 +91,10 @@ class PolicyIndex(BaseVectorIndex):
         n, avg = len(chunks), sum(sum(c["terms"].values()) for c in chunks) / len(chunks)
         df = Counter(t for c in chunks for t in set(c["terms"]))
 
-        def bm25(c):
-            length, score = sum(c["terms"].values()), 0.0
+        def bm25(chunk: Dict[str, Any]) -> float:
+            length, score = sum(chunk["terms"].values()), 0.0
             for t in query_terms:
-                f = c["terms"].get(t, 0)
+                f = chunk["terms"].get(t, 0)
                 if f:
                     idf = math.log(1 + (n - df[t] + 0.5) / (df[t] + 0.5))
                     score += idf * f * 2.2 / (f + 1.2 * (0.25 + 0.75 * length / avg))

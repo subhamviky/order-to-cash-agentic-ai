@@ -1,6 +1,6 @@
 """Tools implemented in this service: stock and orders. Wrapped as LocalTool so they share
 the tool contract, and exposed to external agents over MCP (tools/mcp_server.py)."""
-from typing import Dict
+from typing import Any, Dict
 
 from e2a import PhysicalOutcome
 
@@ -9,21 +9,21 @@ from .services import LocalTool
 
 
 def local_tools(inventory: InventoryStore, orders: OrderStore) -> Dict[str, LocalTool]:
-    def check_stock(p):
+    def check_stock(tool_input: Dict[str, Any]) -> Dict[str, Any]:
         return {"physical_success": True, "outcome": PhysicalOutcome.NOT_COMMITTED,   # a read commits nothing
-                "sku": p["sku"], "available": inventory.available(p["sku"])}
+                "sku": tool_input["sku"], "available": inventory.available(tool_input["sku"])}
 
-    def reserve_stock(p):
-        ok = inventory.reserve(p["sku"], int(p["quantity"]), key=p.get("idempotency_key"))
+    def reserve_stock(tool_input: Dict[str, Any]) -> Dict[str, Any]:
+        ok = inventory.reserve(tool_input["sku"], int(tool_input["quantity"]), key=tool_input.get("idempotency_key"))
         return {"physical_success": ok,
                 "outcome": PhysicalOutcome.COMMITTED if ok else PhysicalOutcome.NOT_COMMITTED}
 
-    def release_stock(p):
-        inventory.release(p["sku"], int(p["quantity"]), key=p.get("idempotency_key"))
+    def release_stock(tool_input: Dict[str, Any]) -> Dict[str, Any]:
+        inventory.release(tool_input["sku"], int(tool_input["quantity"]), key=tool_input.get("idempotency_key"))
         return {"physical_success": True, "outcome": PhysicalOutcome.COMMITTED}
 
-    def get_order(p):
-        order = orders.get(p["tenant_id"], p["order_id"])
+    def get_order(tool_input: Dict[str, Any]) -> Dict[str, Any]:
+        order = orders.get(tool_input["tenant_id"], tool_input["order_id"])
         return {"physical_success": order is not None, "outcome": PhysicalOutcome.NOT_COMMITTED,
                 "order": order.model_dump(mode="json") if order else None}
 
