@@ -14,7 +14,7 @@
 | Document type | Design Document (HLD + LLD) |
 | Author | Subham Gupta, Principal Platform Architect |
 | Original design baseline | `subhamviky/order-to-cash-agentic-ai` `main` at `68a9a32`:<ul><li>**o2c-agent-service:** Python 3.12, FastAPI, about 2,070 lines in 38 modules; `policies/`, `knowledge/`, `evals/`; 14 test modules with 68 test functions.</li><li>**Built on:** **E2A v1.9.1** and **e2a-adapters 1.9.1** `[gcp]` (evaluation, Sections 11 and 13: E2A v1.9); `capability-oriented-dsa` v0.2.0.</li><li>**Infrastructure:** `infra/*.tf` (Google Cloud), `infra/api-gateway/openapi.yaml`, `infra/tests/gcp.tftest.hcl`.</li></ul> |
-| Date | 31 December 2026 (typed run state, Section 8.1; A2C gate v1.22.1); 29 December 2026 (the user confirms every order; E2A v1.28.0, A2C gate v1.21.0); 22 December 2026 (change gate and standing context, Section 13.1); 21 November 2026 (evaluation with E2A v1.9); first issue 16 November 2026 |
+| Date | 31 December 2026 (A2C gate v1.24.0, the coding standard blocks from 14 January 2027); 31 December 2026 (typed run state, Section 8.1; A2C gate v1.22.1); 29 December 2026 (the user confirms every order; E2A v1.28.0, A2C gate v1.21.0); 22 December 2026 (change gate and standing context, Section 13.1); 21 November 2026 (evaluation with E2A v1.9); first issue 16 November 2026 |
 | Status | Current release context follows. The original baseline and historical results remain tied to their revisions. |
 
 ## Current implementation and release context
@@ -327,7 +327,7 @@ All state is on two E2A ports chosen by `O2C_STATE_BACKEND`: a `BaseTransactiona
 
 ### 7.3 How code is written
 
-New and changed code follows the E2A [coding standard](https://github.com/subhamviky/e2a-framework/blob/main/docs/coding-standard.md): spec first, request data as parameters rather than on `self`, and the names set in `o2c-agent-service/coding_convention.toml` (`e2a-default`, `warn`). The classes in Section 8 are described as they are on `main`; code that predates the standard is not renamed until it is changed. The pull request gate reports, without blocking, what a changed Python function misses.
+New and changed code follows the E2A [coding standard](https://github.com/subhamviky/e2a-framework/blob/main/docs/coding-standard.md): spec first, request data as parameters rather than on `self`, and the names set in `o2c-agent-service/coding_convention.toml` (`e2a-default`, `block` from 14 January 2027). The classes in Section 8 are described as they are on `main`; code that predates the standard is not renamed until it is changed. The pull request gate reports what a changed Python function misses, and fails the pull request for it from 14 January 2027.
 
 `tests/test_stored_contracts.py` fixes what stored data depends on, so that records written before a change are still read and completed after it: record keys and field names, order ids, idempotency keys, request fingerprints, the state a waiting approval stores and the order event.
 
@@ -503,7 +503,7 @@ AI-DLC generated the scaffold of `o2c-agent-service`; the domain logic was compl
 
 The upgrade had no manifest to start from (the service was scaffolded by A2C v1.1.0, before manifests), so it used the untouched scaffold on the `aidlc/o2c-agent-service` branch as its baseline. It replaced no file; five files the project had changed got a patch to review, which was not applied. It also added generated contract tests (`test_agents_contract.py`, `test_bindings.py`, `test_conformance.py`) and the modules they need.
 
-The same gate was trialled on the payment reconciliation engine on 21 December 2026 (synthetic data, CI): one pull request held for the label, one passed and one failed because it added a dependency. That proves the gate's rules, not the quality of any coding agent's changes. A2C v1.10.0 introduced the gate; the `aidlc-verify` workflow is pinned to v1.22.1. See [ADR 0012](../engineering/adr/0012-every-pull-request-runs-the-aidlc-verify-gate.md).
+The same gate was trialled on the payment reconciliation engine on 21 December 2026 (synthetic data, CI): one pull request held for the label, one passed and one failed because it added a dependency. That proves the gate's rules, not the quality of any coding agent's changes. A2C v1.10.0 introduced the gate; the `aidlc-verify` workflow is pinned to v1.24.0. See [ADR 0012](../engineering/adr/0012-every-pull-request-runs-the-aidlc-verify-gate.md).
 
 ## 14. Gaps, Deviations and Backlog
 
