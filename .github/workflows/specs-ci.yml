@@ -4,8 +4,7 @@ on:
   push:
     branches: [main]
     paths: ["specs/**", "docs/requirements/**", "docs/design/O2C_DESIGN.md", "o2c-agent-service/src/**", "o2c-agent-service/tests/**", "tools/validate_specs.py", "tools/test_validate_specs.py", ".github/workflows/specs-ci.yml"]
-  pull_request:
-    paths: ["specs/**", "docs/requirements/**", "docs/design/O2C_DESIGN.md", "o2c-agent-service/src/**", "o2c-agent-service/tests/**", "tools/validate_specs.py", "tools/test_validate_specs.py", ".github/workflows/specs-ci.yml"]
+  pull_request:            # no path filter: a required check has to report on every pull request
 
 permissions:
   contents: read
