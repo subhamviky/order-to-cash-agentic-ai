@@ -12,7 +12,7 @@ participant EX as "OrderExecutionAgent"
 database FS as "Firestore\n(claims, confirmations,\napprovals, orders, outbox)"
 participant SET as "settlement-service"
 Sales -> API : POST /api/v1/assistant\n"order 5 SKU-300 for CUST-ACME"
-API -> A : handle(text, tenant, user, role, key)
+API -> A : handle(AssistantQuery)
 A -> A : validation + InflightLimiter.slot()
 A -> WF : execute(state)
 WF -> G : capacity, budget, firewall, entitlement

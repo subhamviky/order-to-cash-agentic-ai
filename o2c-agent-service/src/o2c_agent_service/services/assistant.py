@@ -14,6 +14,7 @@ recover():           an unfinished order (payment UNKNOWN, or a saga a crash sto
 import os
 import time
 import uuid
+from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, Optional, Tuple
@@ -59,6 +60,17 @@ class PriceChanged(Exception):
 
 class NotFound(Exception):
     """No such confirmation, approval or order for this tenant (HTTP 404)."""
+
+
+@dataclass(frozen=True)
+class AssistantQuery:
+    """What one request brings: the text, who asks, and the caller's ids."""
+    text: str
+    tenant_id: str
+    user_id: str
+    role: str
+    idempotency_key: Optional[str] = None
+    correlation_id: Optional[str] = None
 
 
 class O2CAssistant:
@@ -107,23 +119,22 @@ class O2CAssistant:
         self.recovery = O2CRecovery(self.orders, self.inventory, self.catalog, self.policy, self.store)
 
     # ------------------------------------------------------------------ capabilities
-    def handle(self, text: str, tenant_id: str, user_id: str, role: str,
-               idempotency_key: Optional[str] = None, correlation_id: Optional[str] = None) -> AssistantResponse:
-        return self.handle_traced(text, tenant_id, user_id, role, idempotency_key, correlation_id)[0]
+    def handle(self, assistant_query: AssistantQuery) -> AssistantResponse:
+        return self.handle_traced(assistant_query)[0]
 
-    def handle_traced(self, text: str, tenant_id: str, user_id: str, role: str,
-                      idempotency_key: Optional[str] = None,
-                      correlation_id: Optional[str] = None) -> Tuple[AssistantResponse, O2CState]:
+    def handle_traced(self, assistant_query: AssistantQuery) -> Tuple[AssistantResponse, O2CState]:
         """handle(), and the workflow's final state: the steps, the tools called (E2A v1.9
         trajectory) and the evaluation. The release gate scores trajectory cases on it."""
-        state: O2CState = {"tenant_id": tenant_id, "user_id": user_id, "role": role, "query": text}
-        if correlation_id:                       # the caller's id follows the request into every call it makes
-            state["correlation_id"] = correlation_id
+        query = assistant_query
+        state: O2CState = {"tenant_id": query.tenant_id, "user_id": query.user_id, "role": query.role,
+                           "query": query.text}
+        if query.correlation_id:                 # the caller's id follows the request into every call it makes
+            state["correlation_id"] = query.correlation_id
         self._check("RouterAgent", state)
         with self.governance.limiter.slot():
             state = self.workflow.execute(state, self._request_config())
         if state.get("order_request") and not (state.get("refusal") or state.get("errors")):
-            return self._propose(state, idempotency_key)
+            return self._propose(state, query.idempotency_key)
         return self._outcome(state), state
 
     def confirm(self, confirmation_id: str, tenant_id: str, user_id: str, role: str,

@@ -10,7 +10,7 @@ from e2a_simulated_llm import SimulatedLLMService
 from fastapi.testclient import TestClient
 
 from o2c_agent_service.main import build_app
-from o2c_agent_service.services.assistant import Expired, Forbidden, NotFound, PriceChanged
+from o2c_agent_service.services.assistant import AssistantQuery, Expired, Forbidden, NotFound, PriceChanged
 from o2c_agent_service.services.llm import INTAKE, ROUTER, build_o2c_llm
 
 SMALL = "Order 3 units of SKU-100 for customer CUST-ACME"          # 360.00
@@ -19,7 +19,7 @@ H = {"X-Tenant-Id": "acme", "X-User-Id": "u-sales", "X-User-Role": "sales"}
 
 
 def propose(assistant, text=SMALL, key=None, user="u-sales"):
-    return assistant.handle(text, "acme", user, "sales", key)
+    return assistant.handle(AssistantQuery(text, "acme", user, "sales", key))
 
 
 def confirm(assistant, asked, user="u-sales", role="sales", tenant="acme"):

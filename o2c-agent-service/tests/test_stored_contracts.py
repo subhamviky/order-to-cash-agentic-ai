@@ -6,7 +6,7 @@ import pytest
 
 from conftest import ROOT
 from o2c_agent_service.agents.order_execution_agent import order_id_for
-from o2c_agent_service.services.assistant import O2CAssistant
+from o2c_agent_service.services.assistant import AssistantQuery, O2CAssistant
 from o2c_agent_service.services.llm import build_o2c_llm
 from o2c_agent_service.services.state import state_ports
 from o2c_agent_service.workflow.o2c_workflow import order_fingerprint, order_key
@@ -41,7 +41,7 @@ def assistant(stores, settlement, reconciliation):
 
 
 def _place(assistant, quantity):
-    asked = assistant.handle(f"Order {quantity} units of SKU-100 for customer CUST-ACME", "acme", "u-sales", "sales")
+    asked = assistant.handle(AssistantQuery(f"Order {quantity} units of SKU-100 for customer CUST-ACME", "acme", "u-sales", "sales"))
     return asked, assistant.confirm(asked.confirmation_id, "acme", "u-sales", "sales")
 
 
