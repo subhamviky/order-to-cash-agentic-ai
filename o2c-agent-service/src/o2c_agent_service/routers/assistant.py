@@ -7,7 +7,7 @@ from e2a_base import NFRViolationError
 from fastapi import APIRouter, Body, Depends, Header, HTTPException, Request
 
 from ..models.schemas import Approval, AssistantRequest, AssistantResponse, Order
-from ..services.assistant import Expired, Forbidden, NotFound, PriceChanged
+from ..services.assistant import AssistantQuery, Expired, Forbidden, NotFound, PriceChanged
 from .identity import Caller, caller
 
 router = APIRouter()
@@ -37,8 +37,8 @@ def _call(fn, *args):
 @router.post("/api/v1/assistant", response_model=AssistantResponse)
 def ask(body: AssistantRequest, request: Request, who: Caller = Depends(caller),
         idempotency_key: Optional[str] = Header(None)) -> AssistantResponse:
-    return _call(_assistant(request).handle, body.text, who.tenant_id, who.user_id, who.role, idempotency_key,
-                 request.state.correlation_id)
+    return _call(_assistant(request).handle, AssistantQuery(
+        body.text, who.tenant_id, who.user_id, who.role, idempotency_key, request.state.correlation_id))
 
 
 @router.post("/api/v1/confirmations/{confirmation_id}/confirm", response_model=AssistantResponse)

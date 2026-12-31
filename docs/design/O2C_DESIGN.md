@@ -347,7 +347,7 @@ New and changed code follows the E2A [coding standard](https://github.com/subham
 | `EntitlementStage` (`IngressStage`) | `check` | The caller's role must be listed for the agent serving the intent (RouterAgent before routing); `EntitlementRefusal` code ENTITLEMENT |
 | `O2CValidationService` (`BaseValidationService`) | validators, `_enforce_entitlement_gate` | Tenant matches `^[a-z][a-z0-9-]{1,31}$`; user, role and text present; then the role check |
 
-Both workflows and their agents pass one state, `O2CState` (`models/state.py`):
+`O2CAssistant.handle` and `handle_traced` take one `AssistantQuery` (`services/assistant.py`): the text, the caller and the caller's ids. Both workflows and their agents pass one state, `O2CState` (`models/state.py`):
 
 | Fields | Set by |
 |---|---|

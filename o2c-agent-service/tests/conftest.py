@@ -4,7 +4,7 @@ from pathlib import Path
 import pytest
 
 from o2c_agent_service.release.fakes import FakeReconciliationService, FakeSettlementService
-from o2c_agent_service.services.assistant import O2CAssistant
+from o2c_agent_service.services.assistant import AssistantQuery, O2CAssistant
 from o2c_agent_service.services.llm import build_o2c_llm
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -35,7 +35,7 @@ def assistant(make_assistant):
 
 def ask(assistant, text, role="sales", user="u-sales", key=None):
     """Ask, and confirm at once when the answer is an order to confirm (test_order_confirmation.py tests that step)."""
-    answer = assistant.handle(text, "acme", user, role, key)
+    answer = assistant.handle(AssistantQuery(text, "acme", user, role, key))
     if answer.status == "AWAITING_CONFIRMATION":
         answer = assistant.confirm(answer.confirmation_id, "acme", user, role)
     return answer

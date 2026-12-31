@@ -16,7 +16,7 @@ package "E2A v1.28.0" #E6F4F5 {
   class BrokerOutboxSweeper <<E2A>>
 }
 class O2CAssistant {
-  +handle(text, tenant, user, role, key)
+  +handle(assistant_query)
   +confirm(id, tenant, user, role)
   +approve(id, tenant, user, role)
   +reject(id, tenant, user, role)

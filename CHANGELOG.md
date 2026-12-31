@@ -5,6 +5,7 @@ Newest first. [Keep a Changelog](https://keepachangelog.com). Released by commit
 ## 31 December 2026
 ### Changed
 - The run state is typed (`O2CState`), and the agent and workflow hooks have complete types. The local tools take `tool_input`, the MCP route takes `mcp_request` (`openapi.json` is the same). No behaviour, stored key, field, API or event changed.
+- `O2CAssistant.handle` and `handle_traced` take one `AssistantQuery` in place of six arguments. Code that calls them in Python must wrap its arguments; the HTTP API is the same. Tests changed only in how they call, with every expected value kept.
 - The `aidlc-verify` workflow moves to A2C v1.22.1, so the gate now checks changed Python functions against `coding_convention.toml` (`warn`). `aidlc-change` and `aidlc-scaffold` stay on v1.21.0.
 
 ### Added
