@@ -2,6 +2,12 @@
 
 Newest first. [Keep a Changelog](https://keepachangelog.com). Released by commit and Cloud Run revision.
 
+## 31 December 2026
+### Added
+- [Requirements](docs/requirements/REQUIREMENTS.md) (use cases, business rules, acceptance criteria), [`specs/`](specs/README.md) linking them and the invariants to code and tests, `tools/validate_specs.py` and the `specs-ci` workflow. They describe the service as it is.
+- `o2c-agent-service/coding_convention.toml` (`e2a-default`, `warn`), a root `AGENTS.md` and `CLAUDE.md`, and the [coding standard](https://github.com/subhamviky/e2a-framework/blob/main/docs/coding-standard.md) in the README and design document. No service code changed, and nothing is checked against the convention yet.
+- `tests/test_stored_contracts.py`: record keys, field names, ids, fingerprints, approval state and the order event, compared with literal values.
+
 ## 29 December 2026
 ### Added
 - **The user confirms every order before anything is reserved or charged.** The model reads the order from free text, and a misread quantity below the approval limit was paid unseen. `POST /api/v1/assistant` now answers an order with `AWAITING_CONFIRMATION`, a `confirmation_id` and the customer, product, quantity and price in `to_confirm`. `POST /api/v1/confirmations/{id}/confirm` executes exactly those values, once, and only for the user who asked. A large order then waits for a finance approver as before. See [ADR 0013](docs/engineering/adr/0013-user-confirms-an-order-read-from-text.md).

@@ -1,0 +1,120 @@
+# Links from each use case (UC) and business rule (BR) in the requirements document to the acceptance criteria that
+# verify it, the invariants it relies on and the code that implements it. IDs and wording live in the requirements
+# document; this file only links them. tools/validate_specs.py checks that every UC and BR is here and every link resolves.
+requirements_doc = "docs/requirements/REQUIREMENTS.md"
+test_roots = ["o2c-agent-service/tests"]
+
+[[requirement]]
+id = "UC-1"
+acceptance = ["AC-1", "AC-2", "AC-4"]
+invariants = ["I-9"]
+implemented_by = ["o2c-agent-service/src/o2c_agent_service/services/assistant.py#class O2CAssistant"]
+
+[[requirement]]
+id = "UC-2"
+acceptance = ["AC-6", "AC-7"]
+invariants = ["I-5", "I-6"]
+implemented_by = ["o2c-agent-service/src/o2c_agent_service/workflow/o2c_workflow.py#def _authorize_decision"]
+
+[[requirement]]
+id = "UC-3"
+acceptance = ["AC-11"]
+invariants = ["I-8"]
+implemented_by = ["o2c-agent-service/src/o2c_agent_service/agents/finance_agent.py#class FinanceAgent"]
+
+[[requirement]]
+id = "UC-4"
+acceptance = ["AC-11"]
+implemented_by = ["o2c-agent-service/src/o2c_agent_service/agents/finance_agent.py#class FinanceAgent"]
+
+[[requirement]]
+id = "UC-5"
+acceptance = ["AC-12"]
+implemented_by = ["o2c-agent-service/src/o2c_agent_service/agents/knowledge_agent.py#class KnowledgeAgent"]
+
+[[requirement]]
+id = "UC-6"
+acceptance = ["AC-9", "AC-10"]
+invariants = ["I-2"]
+implemented_by = ["o2c-agent-service/src/o2c_agent_service/services/assistant.py#def recover"]
+
+[[requirement]]
+id = "UC-7"
+acceptance = ["AC-13"]
+invariants = ["I-8"]
+implemented_by = ["o2c-agent-service/src/o2c_agent_service/tools/mcp_server.py"]
+
+[[requirement]]
+id = "UC-8"
+acceptance = ["AC-18"]
+invariants = ["I-7"]
+implemented_by = ["o2c-agent-service/src/o2c_agent_service/services/assistant.py#def publish_events"]
+
+[[requirement]]
+id = "BR-1"
+acceptance = ["AC-16"]
+implemented_by = ["o2c-agent-service/src/o2c_agent_service/services/governance.py#class EntitlementStage"]
+
+[[requirement]]
+id = "BR-2"
+acceptance = ["AC-15"]
+implemented_by = ["o2c-agent-service/src/o2c_agent_service/services/governance.py#class O2CGovernance"]
+
+[[requirement]]
+id = "BR-3"
+acceptance = ["AC-14"]
+implemented_by = ["o2c-agent-service/src/o2c_agent_service/agents/router_agent.py#class RouterAgent"]
+
+[[requirement]]
+id = "BR-4"
+acceptance = ["AC-1", "AC-3", "AC-4"]
+invariants = ["I-9"]
+implemented_by = ["o2c-agent-service/src/o2c_agent_service/agents/order_intake_agent.py#class OrderIntakeAgent"]
+
+[[requirement]]
+id = "BR-5"
+acceptance = ["AC-1", "AC-2"]
+implemented_by = ["o2c-agent-service/src/o2c_agent_service/services/catalog.py#def price"]
+
+[[requirement]]
+id = "BR-6"
+acceptance = ["AC-6", "AC-7"]
+invariants = ["I-5", "I-6"]
+implemented_by = ["o2c-agent-service/src/o2c_agent_service/workflow/o2c_workflow.py#def _authorize_decision", "o2c-agent-service/src/o2c_agent_service/services/stores.py#class ApprovalStore"]
+
+[[requirement]]
+id = "BR-7"
+acceptance = ["AC-8", "AC-10"]
+invariants = ["I-3", "I-4"]
+implemented_by = ["o2c-agent-service/src/o2c_agent_service/agents/order_execution_agent.py#def advance_order"]
+
+[[requirement]]
+id = "BR-8"
+acceptance = ["AC-5", "AC-9"]
+invariants = ["I-1", "I-2"]
+implemented_by = ["o2c-agent-service/src/o2c_agent_service/workflow/o2c_workflow.py#class OrderWorkflow"]
+
+[[requirement]]
+id = "BR-9"
+acceptance = ["AC-9"]
+implemented_by = ["o2c-agent-service/src/o2c_agent_service/agents/order_execution_agent.py#def apply_settlement_result"]
+
+[[requirement]]
+id = "BR-10"
+acceptance = ["AC-16"]
+implemented_by = ["o2c-agent-service/src/o2c_agent_service/services/governance.py#def tool_policy"]
+
+[[requirement]]
+id = "BR-11"
+acceptance = ["AC-11"]
+implemented_by = ["o2c-agent-service/src/o2c_agent_service/agents/finance_agent.py#class FinanceAgent"]
+
+[[requirement]]
+id = "BR-12"
+acceptance = ["AC-12"]
+implemented_by = ["o2c-agent-service/src/o2c_agent_service/agents/knowledge_agent.py#class KnowledgeAgent"]
+
+[[requirement]]
+id = "BR-13"
+acceptance = ["AC-17"]
+implemented_by = ["o2c-agent-service/src/o2c_agent_service/services/governance.py#def stages"]

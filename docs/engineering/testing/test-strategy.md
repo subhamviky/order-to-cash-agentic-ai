@@ -10,6 +10,7 @@ Shared principles: [platform strategy](https://github.com/subhamviky/enterprise-
 | Recovery | `test_order_recovery.py`: crashes at each point of the saga on memory and on the emulators; keyed effects happen once |
 | Concurrency | two orders for the last stock; two approvers at once; two sweeps at once (the lease) |
 | Firestore and Pub/Sub emulators | the whole suite again with the real state and event bindings, several instances on one database |
+| Stored contracts | `test_stored_contracts.py`: record keys, field names, ids, fingerprints and the order event, written out as literals; an approval and a confirmation stored by an earlier version are completed |
 | Release gate | E2A `ProjectReleaseGate`, seven stages |
 | Container | the image is built, run, and asked a policy question |
 | Infrastructure | Terraform fmt, validate, test with a mock provider |

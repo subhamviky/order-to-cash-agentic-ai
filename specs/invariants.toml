@@ -1,0 +1,50 @@
+# Links from each invariant to where it is enforced and which tests verify it.
+# The statement of each invariant is the table in the design document; this file holds no prose rule of its own.
+# tools/validate_specs.py checks that every ID in that table is here, that every link resolves, and that an
+# invariant without a test says why (gap).
+design_doc = "docs/design/O2C_DESIGN.md"
+
+[[invariant]]
+id = "I-1"
+enforced_by = ["o2c-agent-service/src/o2c_agent_service/workflow/o2c_workflow.py#def _request_fingerprint"]
+verified_by = ["o2c-agent-service/tests/test_orders.py#test_the_same_order_again_is_replayed_not_charged_twice", "o2c-agent-service/tests/test_orders.py#test_one_key_for_two_different_orders_is_a_conflict"]
+
+[[invariant]]
+id = "I-2"
+enforced_by = ["o2c-agent-service/src/o2c_agent_service/agents/order_execution_agent.py#def apply_settlement_result", "o2c-agent-service/src/o2c_agent_service/services/recovery.py#class O2CRecovery"]
+verified_by = ["o2c-agent-service/tests/test_orders.py#test_a_lost_answer_is_unknown_then_recovered_without_double_charge", "o2c-agent-service/tests/test_order_recovery.py#test_a_crash_after_the_payment_is_finished_by_recovery_without_charging_twice"]
+
+[[invariant]]
+id = "I-3"
+enforced_by = ["o2c-agent-service/src/o2c_agent_service/services/stores.py#class InventoryStore"]
+verified_by = ["o2c-agent-service/tests/test_shared_state.py#test_stock_is_never_oversold_across_instances", "o2c-agent-service/tests/test_order_recovery.py#test_keyed_stock_changes_are_made_once"]
+
+[[invariant]]
+id = "I-4"
+enforced_by = ["o2c-agent-service/src/o2c_agent_service/agents/order_execution_agent.py#release_stock"]
+verified_by = ["o2c-agent-service/tests/test_orders.py#test_rejected_settlement_releases_the_stock"]
+
+[[invariant]]
+id = "I-5"
+enforced_by = ["o2c-agent-service/src/o2c_agent_service/workflow/o2c_workflow.py#material=True"]
+verified_by = ["o2c-agent-service/tests/test_orders.py#test_large_order_waits_for_a_human_and_four_eyes", "o2c-agent-service/tests/test_orders.py#test_a_rejected_approval_moves_nothing"]
+
+[[invariant]]
+id = "I-6"
+enforced_by = ["o2c-agent-service/src/o2c_agent_service/services/stores.py#def decide", "o2c-agent-service/src/o2c_agent_service/workflow/o2c_workflow.py#def _authorize_decision"]
+verified_by = ["o2c-agent-service/tests/test_orders.py#test_large_order_waits_for_a_human_and_four_eyes", "o2c-agent-service/tests/test_shared_state.py#test_an_approval_requested_on_one_instance_is_listed_and_decided_once_on_the_other", "o2c-agent-service/tests/test_api_and_release_gate.py#test_an_approval_nobody_decides_in_time_expires"]
+
+[[invariant]]
+id = "I-7"
+enforced_by = ["o2c-agent-service/src/o2c_agent_service/services/stores.py#outbox"]
+verified_by = ["o2c-agent-service/tests/test_order_events.py#test_a_paid_order_announces_placed_then_paid_once", "o2c-agent-service/tests/test_order_events.py#test_a_lost_answer_then_recovery_announces_each_status_once"]
+
+[[invariant]]
+id = "I-8"
+enforced_by = ["o2c-agent-service/src/o2c_agent_service/routers/identity.py#class Caller"]
+verified_by = ["o2c-agent-service/tests/test_identity_at_ingress.py#test_tenants_see_only_their_own_approvals", "o2c-agent-service/tests/test_identity_at_ingress.py#test_another_tenant_or_an_unheld_role_is_refused"]
+
+[[invariant]]
+id = "I-9"
+enforced_by = ["o2c-agent-service/src/o2c_agent_service/services/assistant.py#def confirm", "o2c-agent-service/src/o2c_agent_service/agents/order_execution_agent.py#def _apply_policy"]
+verified_by = ["o2c-agent-service/tests/test_order_confirmation.py#test_an_order_from_text_moves_nothing_until_its_user_confirms", "o2c-agent-service/tests/test_order_confirmation.py#test_an_order_run_without_a_confirmation_is_refused"]

@@ -10,7 +10,7 @@
 | Capacity and lifecycle | [Capacity](operations/capacity.md), [teardown](operations/teardown-and-exit.md) |
 | Quality | [Test strategy](testing/test-strategy.md) |
 | Interfaces | [API reference](api/API.md) |
-| Product | [Requirements and user stories](product/requirements-and-user-stories.md), [solution overview](product/solution-overview.md), [onboarding](product/onboarding.md) |
+| Product | [Requirements](../requirements/REQUIREMENTS.md), [user stories](product/requirements-and-user-stories.md), [solution overview](product/solution-overview.md), [onboarding](product/onboarding.md) |
 
 Platform-wide documents live once in the [assistant repository](https://github.com/subhamviky/enterprise-finance-genai-assistant/blob/main/docs/engineering/README.md); pages here cover what is specific to order-to-cash.
 
