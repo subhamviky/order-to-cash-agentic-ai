@@ -1,0 +1,24 @@
+name: specs-ci
+
+on:
+  push:
+    branches: [main]
+    paths: ["specs/**", "docs/requirements/**", "docs/design/O2C_DESIGN.md", "o2c-agent-service/src/**", "o2c-agent-service/tests/**", "tools/validate_specs.py", "tools/test_validate_specs.py", ".github/workflows/specs-ci.yml"]
+  pull_request:
+    paths: ["specs/**", "docs/requirements/**", "docs/design/O2C_DESIGN.md", "o2c-agent-service/src/**", "o2c-agent-service/tests/**", "tools/validate_specs.py", "tools/test_validate_specs.py", ".github/workflows/specs-ci.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Test the validator
+        run: python -m unittest discover -s tools -p "test_validate_specs.py"
+      - name: Validate the specification links
+        run: python tools/validate_specs.py

@@ -1,0 +1,6 @@
+# The names and limits of this service's code. The standard and what each key means:
+# https://github.com/subhamviky/e2a-framework/blob/main/docs/coding-standard.md
+# a2c-framework v1.22.0 and later read this file. "warn" reports findings and fails nothing.
+profile = "e2a-default"
+max_parameters = 5
+enforcement = "warn"

@@ -83,6 +83,14 @@ The full design (HLD and LLD) of `o2c-agent-service` is in [`docs/design/`](docs
 
 Verified in CI (`o2c-ci`) on every push: the test suite, the AI-DLC release gate, Terraform `fmt`/`validate`/`test`, and the container image. `landscape-demo` runs the three projects together on demand. On 25 November 2026 the landscape variant also ran on Google Cloud (Cloud Run, shared Firestore; see the Google Cloud section above). The model there, and in CI, is E2A's simulated model: no live model has been evaluated for O2C, and nothing here is a production claim. This is an architecture reference implementation.
 
+## How code is written here
+
+Work is spec first: a change of behaviour starts with its requirement or invariant and its test. Methods take request data as parameters (`ctx` and typed state), never from `self`, and names follow one convention, set in [`coding_convention.toml`](o2c-agent-service/coding_convention.toml) (`e2a-default`, `warn`). The [coding standard](https://github.com/subhamviky/e2a-framework/blob/main/docs/coding-standard.md) applies to new and changed code; existing code is not renamed on the way. No check runs on it yet: the gate workflow here is pinned to a release that does not read the file.
+
+## Specifications and agent guide
+
+[`AGENTS.md`](AGENTS.md) tells a coding agent or a new contributor which documents are authoritative, the rules for changes and the checks to run. The [requirements](docs/requirements/REQUIREMENTS.md) and the invariants in the [design document](docs/design/O2C_DESIGN.md#42-invariants) are linked to code and tests in [`specs/`](specs/README.md); `tools/validate_specs.py` runs in CI (`specs-ci`) and fails when a link breaks.
+
 ## Branches and tags
 
 | Branch / tag | Purpose |

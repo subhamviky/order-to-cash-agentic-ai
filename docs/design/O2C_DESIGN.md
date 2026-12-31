@@ -56,7 +56,8 @@ The code is the source of truth; this document explains it.
 
 | Document | Where | Used for |
 |---|---|---|
-| Requirements and the first implementation guide | the private hub (`o2c/REQUIREMENTS.md`, `IMPLEMENTATION_GUIDE.md`) | Use cases UC-1 to UC-7, business rules BR-1 to BR-13, acceptance criteria AC-1 to AC-18 |
+| [Requirements](../requirements/REQUIREMENTS.md) | `docs/requirements/` | Use cases UC-1 to UC-8, business rules BR-1 to BR-13, acceptance criteria AC-1 to AC-19, linked to code and tests in [`specs/`](../../specs/README.md) |
+| First requirements and implementation guide | the private hub (`o2c/`) | History of the build. Its acceptance criteria are numbered differently |
 | E2A Framework — Agentic Core | `e2a-framework/docs/design/core/` | `BaseAgent` lifecycle, `BaseWorkflow` steps and `resume()`, governance stages, RAG ports, tools, idempotency claims, reconciliation, outbox |
 | e2a-adapters | `e2a-framework/adapters/` | Firestore stores, `FirestoreLease`, `PubSubBroker`, identity at ingress (`gcp_api_gateway`) |
 | A2C, G2C and P0 Framework designs | `a2c-framework/docs/design/` | The scaffold, the router skeleton, the Google Cloud Terraform |
@@ -78,6 +79,8 @@ The original spike was a LangGraph state machine on Amazon Bedrock with OpenSear
 - everything that ships has passed a release gate.
 
 ### 2.2 Requirements traced to the design
+
+The rules are stated in the [requirements](../requirements/REQUIREMENTS.md#3-business-rules); this table says where each one is built.
 
 | Requirement | Design | Section |
 |---|---|---|
@@ -122,16 +125,18 @@ Sections 5 to 13 describe this current state; Section 14 records the remaining d
 
 ### 3.2 Use-case catalogue
 
-| ID | Use case | Outcome | Status |
-|---|---|---|---|
-| UC-1 | Place an order in plain language | Priced and shown to the user; once confirmed: credit-checked, stock reserved, paid; or refused or cancelled with the reason | Implemented |
-| UC-2 | Approve or reject a large order | The paused order resumes and executes, or ends with no effect | Implemented |
-| UC-3 | Ask for an order's payment status | The order from this service and the settlement status from settlement-service | Implemented |
-| UC-4 | Ask which payments need attention | Open reconciliation exceptions with the proposed action | Implemented |
-| UC-5 | Ask a policy question | A one-sentence answer citing the policy, or a decline | Implemented |
-| UC-6 | Recover an order whose payment outcome is unknown | The original settlement result, fetched with the same key; never a second charge | Implemented (on request) |
-| UC-7 | Use O2C tools from another agent | `check_stock` and `get_order` over MCP, scoped to the caller's tenant | Implemented |
-| UC-8 | Announce order changes | `order.placed`, `order.paid`, `order.payment_unknown`, `order.cancelled`, `order.refused` on Pub/Sub | Implemented |
+Outcomes are stated in the [requirements](../requirements/REQUIREMENTS.md#2-use-cases).
+
+| ID | Use case | Status |
+|---|---|---|
+| UC-1 | Place an order in plain language | Implemented |
+| UC-2 | Approve or reject a large order | Implemented |
+| UC-3 | Ask for an order's payment status | Implemented |
+| UC-4 | Ask which payments need attention | Implemented |
+| UC-5 | Ask a policy question | Implemented |
+| UC-6 | Recover an order whose payment outcome is unknown | Implemented (on request) |
+| UC-7 | Use O2C tools from another agent | Implemented |
+| UC-8 | Announce order changes | Implemented |
 
 ### 3.3 Non-goals
 
@@ -320,6 +325,12 @@ All state is on two E2A ports chosen by `O2C_STATE_BACKEND`: a `BaseTransactiona
 
 ![Figure 5 — Class model](images/04_class_model.png)
 
+### 7.3 How code is written
+
+New and changed code follows the E2A [coding standard](https://github.com/subhamviky/e2a-framework/blob/main/docs/coding-standard.md): spec first, request data as parameters rather than on `self`, and the names set in `o2c-agent-service/coding_convention.toml` (`e2a-default`, `warn`). The classes in Section 8 are described as they are on `main`; code that predates the standard is not renamed until it is changed.
+
+`tests/test_stored_contracts.py` fixes what stored data depends on, so that records written before a change are still read and completed after it: record keys and field names, order ids, idempotency keys, request fingerprints, the state a waiting approval stores and the order event.
+
 ## 8. Low-Level Design — Class Contracts
 
 ### 8.1 Agents, workflow and governance
@@ -426,10 +437,10 @@ A small order runs the same path without the pause for approval: `ApprovalStage`
 
 | NFR | Mechanism | Evidence |
 |---|---|---|
-| Idempotency, one charge | E2A claim; order id as settlement key; recovery with the same key | `test_orders.py` (AC-3, AC-4, AC-8) |
+| Idempotency, one charge | E2A claim; order id as settlement key; recovery with the same key | `test_orders.py` (AC-5, AC-9) |
 | Consistency | CAS stores; compensation; outbox in the same commit | `test_orders.py`, `test_shared_state.py`, `test_order_events.py` |
 | Scale-out | Firestore state shared by up to three instances; paged index; sweeper lease | CI runs the suite again on the Firestore and Pub/Sub emulators with several instances on one database |
-| Human oversight | The user confirms every order; approval stage, checkpoint, four eyes | `test_order_confirmation.py`; AC-7 |
+| Human oversight | The user confirms every order; approval stage, checkpoint, four eyes | `test_order_confirmation.py`; AC-1, AC-3, AC-6 |
 | AI safety | Firewall, redaction on ingress and egress, entitlement, tool allow-list | `test_governance.py`; red-team probes in the release gate |
 | AI quality | Router, intake, finance and groundedness checks; RAG golden set (10 cases) and five trajectory cases must score 1.0: an order calls no tool before its user confirms it; a confirmed order reserves stock before it submits the settlement and makes at most two tool calls; a policy question and a status question call no material tool; a large order waits for approval before any tool. With `O2C_EVAL_RECORDS`, sampled settled runs are recorded (E2A's recording online evaluator, redacted) | `test_finance_and_knowledge.py`, `test_api_and_release_gate.py`; release gate; landscape demo |
 | Capacity | `InflightLimiter(20)`, token budget 4,000 per request | `test_governance.py` |
@@ -461,7 +472,7 @@ A small order runs the same path without the pause for approval: `ApprovalStage`
 
 | Evidence | What it proves |
 |---|---|
-| Tests (in `tests/`; downstream services as in-process fakes) | AC-1 to AC-14: routing, intake, saga, replay and conflict, credit and stock, compensation, approval and four eyes, unknown outcomes and recovery, finance and knowledge answers, governance, HTTP and MCP. Identity at ingress, order events, paged index, shared state. |
+| Tests (in `tests/`; downstream services as in-process fakes) | AC-1 to AC-19: routing, intake, saga, replay and conflict, credit and stock, compensation, approval and four eyes, unknown outcomes and recovery, finance and knowledge answers, governance, HTTP and MCP. Identity at ingress, order events, paged index, shared state, stored keys and field names. |
 | CI `o2c-ci` tests, second run | The same suite with state in Firestore and events to Pub/Sub (emulators), several instances on one database |
 | CI release gate (`O2CReleaseGate`, seven stages) | Secret scan, tests, strict conformance, compile, RAG golden set (10 cases) and five trajectory cases, red-team (injections, PII, entitlements, and two injections that must call no material tool), rollout record. The evidence is labelled `wiring` on the simulated profile |
 | CI `terraform` | `fmt`, `validate`, `terraform test` with a mock provider (`gcp.tftest.hcl`) |
