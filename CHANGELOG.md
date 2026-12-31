@@ -5,6 +5,7 @@ Newest first. [Keep a Changelog](https://keepachangelog.com). Released by commit
 ## 31 December 2026: the gate will block
 ### Changed
 - **From 14 January 2027 the `aidlc-verify` gate fails a pull request** whose changed Python functions miss the coding standard (`enforcement = "block"`). Until then it reports, as before.
+- `aidlc-change` and `aidlc-scaffold` move to A2C v1.24.0, so new code is generated in the convention the gate checks.
 - The gate moves to A2C v1.24.0. `specs-ci` runs on every pull request, so it can be made a required check.
 
 ## 31 December 2026: call signatures
