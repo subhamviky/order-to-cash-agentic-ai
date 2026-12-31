@@ -6,9 +6,11 @@ stage checks the caller's role for that specialist before it runs.
 """
 import json
 import logging
+from typing import Any, Dict, List
 
-from e2a import BaseAgent
+from e2a import BaseAgent, RequestContext
 
+from ..models.state import O2CState
 from ..services.llm import ROUTER
 
 INTENTS = ("PLACE_ORDER", "ORDER_STATUS", "PAYMENT_EXCEPTIONS", "POLICY_QUESTION", "UNSUPPORTED")
@@ -20,17 +22,17 @@ class RouterAgent(BaseAgent):
     only through config['llm_service']."""
     agent_name = 'RouterAgent'
 
-    def _build_messages(self, state, ctx) -> list:
+    def _build_messages(self, state: O2CState, ctx: RequestContext) -> List[Dict[str, str]]:
         return [{'role': 'system', 'content': f'You are the {ROUTER}. Classify the request into exactly one '
                                               f'intent of {", ".join(INTENTS)}; answer as JSON {{"intent": ...}}.'},
                 {'role': 'user', 'content': str(state.get('query', ''))}]
 
-    def _apply_policy(self, state, ctx) -> None:
+    def _apply_policy(self, state: O2CState, ctx: RequestContext) -> None:
         approved = ctx.setting('approved_agents', [])        # kept from the G2C skeleton; [] = no list set
         if approved and self.agent_name not in approved:
             raise PermissionError(f'{self.agent_name} is not an approved agent')
 
-    def _evaluate_output(self, response, state, ctx) -> float:
+    def _evaluate_output(self, response: Any, state: O2CState, ctx: RequestContext) -> float:
         text = (response or {}).get('text', '') if isinstance(response, dict) else str(response or '')
         try:
             intent = json.loads(text).get('intent')
@@ -41,13 +43,13 @@ class RouterAgent(BaseAgent):
         state['intent'] = intent
         return 1.0
 
-    def _fallback(self, state, ctx):
+    def _fallback(self, state: O2CState, ctx: RequestContext) -> Dict[str, Any]:
         """The request could not be classified: UNSUPPORTED, with the reason for the caller."""
         state['intent'] = 'UNSUPPORTED'
         return {'text': json.dumps({'intent': 'UNSUPPORTED', 'reason': 'UNCLASSIFIED'}), 'degraded': True,
                 'reason': 'UNCLASSIFIED'}
 
-    def _handle_error(self, error, state, ctx):
+    def _handle_error(self, error: Exception, state: O2CState, ctx: RequestContext) -> None:
         logging.error(f'[{self.agent_name}] {error}')
         state.setdefault('errors', []).append(str(error))
         state['intent'] = 'UNSUPPORTED'

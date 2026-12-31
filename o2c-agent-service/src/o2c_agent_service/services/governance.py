@@ -9,12 +9,15 @@ typed (code, stage, reason, retryable). This class supplies only the policy data
 """
 from decimal import Decimal
 from pathlib import Path
-from typing import Dict, List
+from typing import Any, Dict, List
 
 import yaml
+
 from e2a import (ApprovalStage, BaseGovernanceFramework, CapacityStage, FirewallStage, GovernanceRefusal,
-                 InflightLimiter, IngressStage, RedactionStage, SandboxStage, TokenBudgetStage, compile_redactions,
+                 InflightLimiter, IngressStage, RedactionStage, RequestContext, SandboxStage, TokenBudgetStage, compile_redactions,
                  redact_text)
+
+from ..models.state import O2CState
 
 # which agent serves an intent: the entitlement stage checks the caller's role for it
 AGENT_FOR = {"PLACE_ORDER": "OrderExecutionAgent", "ORDER_STATUS": "FinanceAgent",
@@ -56,7 +59,7 @@ class EntitlementStage(IngressStage):
     def __init__(self, policy: GovernancePolicy) -> None:
         self.policy = policy
 
-    def check(self, state, ctx, messages):
+    def check(self, state: O2CState, ctx: RequestContext, messages: Any) -> O2CState:
         agent = AGENT_FOR.get(state.get("intent"), "RouterAgent")
         if state.get("role") not in self.policy.entitlements.get(agent, []):
             raise EntitlementRefusal(f"role '{state.get('role')}' may not use {agent}", self.name)

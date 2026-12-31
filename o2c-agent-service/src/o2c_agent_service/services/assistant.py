@@ -16,13 +16,14 @@ import time
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Dict, Optional, Tuple
+from typing import Any, Dict, Optional, Tuple
 
 from e2a import BrokerOutboxSweeper, CapacityRefusal, ResumeRefused
 from e2a.evals import RecordingOnlineEvaluator
 from e2a_adapters.workload import workload_credentials
 from e2a_simulated_llm import SimulatedLLMService
 
+from ..models.state import O2CState
 from ..agents.finance_agent import FinanceAgent
 from ..agents.knowledge_agent import KnowledgeAgent
 from ..agents.order_execution_agent import OrderExecutionAgent, order_id_for
@@ -112,10 +113,10 @@ class O2CAssistant:
 
     def handle_traced(self, text: str, tenant_id: str, user_id: str, role: str,
                       idempotency_key: Optional[str] = None,
-                      correlation_id: Optional[str] = None) -> Tuple[AssistantResponse, Dict]:
+                      correlation_id: Optional[str] = None) -> Tuple[AssistantResponse, O2CState]:
         """handle(), and the workflow's final state: the steps, the tools called (E2A v1.9
         trajectory) and the evaluation. The release gate scores trajectory cases on it."""
-        state = {"tenant_id": tenant_id, "user_id": user_id, "role": role, "query": text}
+        state: O2CState = {"tenant_id": tenant_id, "user_id": user_id, "role": role, "query": text}
         if correlation_id:                       # the caller's id follows the request into every call it makes
             state["correlation_id"] = correlation_id
         self._check("RouterAgent", state)
@@ -130,7 +131,7 @@ class O2CAssistant:
         return self.confirm_traced(confirmation_id, tenant_id, user_id, role, correlation_id)[0]
 
     def confirm_traced(self, confirmation_id: str, tenant_id: str, user_id: str, role: str,
-                       correlation_id: Optional[str] = None) -> Tuple[AssistantResponse, Dict]:
+                       correlation_id: Optional[str] = None) -> Tuple[AssistantResponse, O2CState]:
         """Execute the stored order, once: only for the user who asked for it, in time, and at the price they saw.
         Repeating it (a lost answer) is safe, because it runs under the order's own idempotency key."""
         confirmation = self.confirmations.get(tenant_id, confirmation_id)
@@ -221,7 +222,7 @@ class O2CAssistant:
     def _price(self, request: OrderRequest):
         return self.catalog.price(request.sku, request.quantity)
 
-    def _propose(self, state, client_key: Optional[str]) -> Tuple[AssistantResponse, Dict]:
+    def _propose(self, state: O2CState, client_key: Optional[str]) -> Tuple[AssistantResponse, O2CState]:
         """The order the model read: store it with its price and ask its user to confirm it. An order that is
         already recorded under this key was confirmed before, so it is replayed."""
         request, tenant_id, user_id = OrderRequest(**state["order_request"]), state["tenant_id"], state["user_id"]
@@ -230,7 +231,7 @@ class O2CAssistant:
         if placed is not None:
             if (placed.customer_id, placed.sku, placed.quantity, placed.requested_by) != \
                     (request.customer_id, request.sku, request.quantity, user_id):
-                return self._result(dict(state, status="CONFLICT")), state
+                return self._result({**state, "status": "CONFLICT"}), state
             confirmation = Confirmation(confirmation_id="", tenant_id=tenant_id, requested_by=user_id, amount=placed.amount,
                                         order_request=request, idempotency_key=key, expires_at=0)
             return self._execute(self._confirmed_state(confirmation, state["role"], state["correlation_id"]), key)
@@ -239,7 +240,7 @@ class O2CAssistant:
             current, version = self.confirmations.current(tenant_id, key)
             if current is not None and (current.status == "CONFIRMED" or now < current.expires_at):
                 if (current.order_request, current.requested_by) != (request, user_id):
-                    return self._result(dict(state, status="CONFLICT")), state
+                    return self._result({**state, "status": "CONFLICT"}), state
                 if current.status == "PENDING" and current.amount == amount:
                     return self._ask_to_confirm(state, current), state
             new = Confirmation(confirmation_id=str(uuid.uuid4()), tenant_id=tenant_id, requested_by=user_id,
@@ -248,7 +249,7 @@ class O2CAssistant:
             if self.confirmations.save(new, version):
                 return self._ask_to_confirm(state, new), state
 
-    def _ask_to_confirm(self, state, confirmation: Confirmation) -> AssistantResponse:
+    def _ask_to_confirm(self, state: O2CState, confirmation: Confirmation) -> AssistantResponse:
         request, amount = confirmation.order_request, confirmation.amount
         customer, product = self.catalog.customers[request.customer_id], self.catalog.products[request.sku]
         approval = " It then waits for a finance approver." if amount > self.policy.approval_threshold else ""
@@ -264,7 +265,7 @@ class O2CAssistant:
                                       currency=self.catalog.currency, expires_at=confirmation.expires_at))
 
     @staticmethod
-    def _confirmed_state(confirmation: Confirmation, role: str, correlation_id: Optional[str]) -> Dict:
+    def _confirmed_state(confirmation: Confirmation, role: str, correlation_id: Optional[str]) -> O2CState:
         """The order run starts from the stored values only; its text is written here, not by a model or a user."""
         request = confirmation.order_request
         return {"tenant_id": confirmation.tenant_id, "user_id": confirmation.requested_by, "role": role,
@@ -273,12 +274,12 @@ class O2CAssistant:
                 "query": f"Confirmed order: {request.quantity} x {request.sku} for {request.customer_id}",
                 **({"correlation_id": correlation_id} if correlation_id else {})}
 
-    def _execute(self, state: Dict, key: str) -> Tuple[AssistantResponse, Dict]:
+    def _execute(self, state: O2CState, key: str) -> Tuple[AssistantResponse, O2CState]:
         with self.governance.limiter.slot():
             state = self.order_workflow.execute(state, self._request_config(), idempotency_key=key)
         return self._outcome(state), state
 
-    def _decide(self, approval_id, tenant_id, decision) -> Dict:
+    def _decide(self, approval_id: str, tenant_id: str, decision: Dict[str, Any]) -> O2CState:
         try:
             with self.governance.limiter.slot():
                 return self.order_workflow.resume(approval_id, decision, self._request_config(), tenant_id=tenant_id)
@@ -290,14 +291,14 @@ class O2CAssistant:
                               "charged; order again") from refused
             raise Forbidden(refused.reason) from refused
 
-    def _check(self, agent_name: str, state: Dict) -> None:
+    def _check(self, agent_name: str, state: O2CState) -> None:
         result = self.validation.validate(agent_name, state, self.config)
         if not result["valid"]:
             if result.get("forbidden"):
                 raise Forbidden("; ".join(result["errors"]))
             raise ValueError("; ".join(result["errors"]))
 
-    def _outcome(self, state) -> AssistantResponse:
+    def _outcome(self, state: O2CState) -> AssistantResponse:
         refusal = state.get("refusal")
         if refusal:                                     # a typed governance refusal
             if refusal["code"] == "ENTITLEMENT":
@@ -315,12 +316,12 @@ class O2CAssistant:
                                 f"quantity; missing: {', '.join(state.get('missing', []))}.")
         return self._result(state)
 
-    def _answer(self, state, status, text, **fields) -> AssistantResponse:
+    def _answer(self, state: O2CState, status: str, text: str, **fields: Any) -> AssistantResponse:
         redacted = self.governance.redact_response(state, {"text": text}, self.config)["text"]
         return AssistantResponse(status=status, intent=state.get("intent"), answer=redacted,
                                  correlation_id=state.get("correlation_id"), **fields)
 
-    def _result(self, state) -> AssistantResponse:
+    def _result(self, state: O2CState) -> AssistantResponse:
         status = state.get("status")
         response = state.get("response") or {}
         order = response.get("order") if isinstance(response, dict) else None

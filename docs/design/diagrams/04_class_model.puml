@@ -99,5 +99,10 @@ KnowledgeAgent --> PolicyRAGPipeline
 OrderExecutionAgent --> OrderStore
 O2CRecovery --> OrderStore
 ApprovalStore --> PagedIndex
+class O2CState <<TypedDict>> {
+  the state of one run (Section 8.1)
+}
+O2CWorkflow ..> O2CState
+OrderWorkflow ..> O2CState
 LocalTool ..> InventoryStore
 @enduml

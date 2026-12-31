@@ -4,7 +4,7 @@ X-User-Id and X-User-Role headers."""
 from typing import List, Optional
 
 from e2a_base import NFRViolationError
-from fastapi import APIRouter, Depends, Header, HTTPException, Request
+from fastapi import APIRouter, Body, Depends, Header, HTTPException, Request
 
 from ..models.schemas import Approval, AssistantRequest, AssistantResponse, Order
 from ..services.assistant import Expired, Forbidden, NotFound, PriceChanged
@@ -84,9 +84,9 @@ def usage(request: Request) -> dict:
 
 
 @router.post("/mcp")
-async def mcp(payload: dict, request: Request, who: Caller = Depends(caller)) -> dict:
+async def mcp(request: Request, mcp_request: dict = Body(..., title="Payload"), who: Caller = Depends(caller)) -> dict:
     """MCP (JSON-RPC 2.0): tools/list and tools/call for the read-only O2C tools."""
-    return await _assistant(request).mcp.serve_async(payload, _assistant(request).config, tenant_id=who.tenant_id)
+    return await _assistant(request).mcp.serve_async(mcp_request, _assistant(request).config, tenant_id=who.tenant_id)
 
 
 @router.post("/internal/orders/recover")
