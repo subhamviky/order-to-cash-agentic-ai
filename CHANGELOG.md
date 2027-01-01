@@ -2,6 +2,10 @@
 
 Newest first. [Keep a Changelog](https://keepachangelog.com). Released by commit and Cloud Run revision.
 
+## 1 January 2027: E2A v1.30.0 and A2C v1.25.1
+### Changed
+- Pin `e2a-framework` and `e2a-adapters` to `v1.30.0`, `e2a-managed-providers` to `v0.8.2`, and A2C workflows (`aidlc-change.yml`, `aidlc-scaffold.yml`, `aidlc-verify.yml`) to `v1.25.1`.
+
 ## 1 January 2027
 ### Changed
 - Move A2C reusable workflows (`aidlc-change.yml`, `aidlc-scaffold.yml`, `aidlc-verify.yml`) to `v1.25.0`.
