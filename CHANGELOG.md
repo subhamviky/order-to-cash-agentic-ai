@@ -2,6 +2,10 @@
 
 Newest first. [Keep a Changelog](https://keepachangelog.com). Released by commit and Cloud Run revision.
 
+## 1 January 2027
+### Changed
+- Move A2C reusable workflows (`aidlc-change.yml`, `aidlc-scaffold.yml`, `aidlc-verify.yml`) to `v1.25.0`.
+
 ## 31 December 2026: the gate will block
 ### Changed
 - **From 14 January 2027 the `aidlc-verify` gate fails a pull request** whose changed Python functions miss the coding standard (`enforcement = "block"`). Until then it reports, as before.
