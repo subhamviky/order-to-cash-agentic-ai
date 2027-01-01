@@ -6,6 +6,10 @@ Newest first. [Keep a Changelog](https://keepachangelog.com). Released by commit
 ### Changed
 - Move A2C reusable workflows (`aidlc-change.yml`, `aidlc-scaffold.yml`, `aidlc-verify.yml`) to `v1.25.0`.
 
+## 31 December 2026: CODEOWNERS
+### Added
+- `.github/CODEOWNERS` (`* @subhamviky`) so changes to `coding_convention.toml`, CI and service files require owner review when enabled in a branch ruleset.
+
 ## 31 December 2026: the gate will block
 ### Changed
 - **From 14 January 2027 the `aidlc-verify` gate fails a pull request** whose changed Python functions miss the coding standard (`enforcement = "block"`). Until then it reports, as before.
